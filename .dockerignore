@@ -1,0 +1,22 @@
+# Only what the Dockerfile copies matters; everything else stays out of the build context.
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/TestResults/
+**/*.user
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets.json
+docs/
+tests/

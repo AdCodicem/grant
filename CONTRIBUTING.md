@@ -26,8 +26,11 @@ pre-commit install   # or: prek install
 ```
 
 Prerequisites: the .NET SDK pinned in `global.json`, Node.js at the version
-in `.nvmrc` with pnpm (enabled through `corepack enable`), and Docker for the
-integration tests and the container image.
+in `.nvmrc` with pnpm at the version `src/web/package.json` pins
+(`packageManager`), and Docker for the integration tests and the container
+image. The local stack runs with the [Aspire CLI](https://aspire.dev):
+`aspire run` starts PostgreSQL, Keycloak, sample databases, the host and the
+SPA (`aspire secret set` asks for the development secrets on first run).
 
 ## Build and test
 

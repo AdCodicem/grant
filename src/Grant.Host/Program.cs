@@ -1,0 +1,79 @@
+using System.Text.Json.Serialization;
+using AdCodicem.ValueObjects.AspNetCore.Http;
+using AdCodicem.ValueObjects.OpenApi;
+using Grant.Access;
+using Grant.Audit;
+using Grant.Credentials;
+using Grant.Host.Authentication;
+using Grant.Inventory;
+using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Modules;
+using Microsoft.AspNetCore.Authorization;
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+builder.AddNpgsqlDataSource("grantdb");
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+builder.Services.AddScoped<AuditInterceptor>();
+builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
+
+builder.Services.AddProblemDetails();
+builder.Services.AddValueObjectHttpProblemDetails();
+// A refused JSON body reaches the value-object problem details instead of a bare 400.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOpenApi(options => options.AddValueObjects());
+
+builder.AddBffAuthentication();
+builder.Services.AddAuthorizationBuilder()
+    // Deny by default: every endpoint needs a signed-in user unless it says otherwise.
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+builder.Services
+    .AddInventoryModule()
+    .AddAccessModule()
+    .AddAuditModule()
+    .AddCredentialsModule();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+// The SPA's files are public; the data behind /api is not.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapDefaultEndpoints();
+app.MapBffEndpoints();
+
+var api = app.MapGroup(ModuleEndpoints.ApiPrefix)
+    .WithValueObjectProblemDetails()
+    .AddEndpointFilter<CsrfHeaderFilter>();
+api.MapInventoryEndpoints();
+api.MapAccessEndpoints();
+api.MapAuditEndpoints();
+api.MapCredentialsEndpoints();
+// An unknown API route is a 404, never the SPA's page.
+api.MapFallback(() => TypedResults.NotFound());
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
+}
+
+app.MapFallbackToFile("index.html").AllowAnonymous();
+
+await app.RunAsync();

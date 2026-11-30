@@ -1,0 +1,60 @@
+using Grant.Inventory.Contracts;
+using Grant.Inventory.Domain;
+using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Auditing;
+using Mediator;
+using Microsoft.EntityFrameworkCore;
+
+namespace Grant.Inventory.Features.GetDatabase;
+
+/// <summary>Reads one registered database.</summary>
+/// <param name="Id">The database's identifier.</param>
+public sealed record GetDatabase(DatabaseId Id) : IQuery<DatabaseDetails?>;
+
+/// <summary>A registered database, with who registered and last changed it.</summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Name">The display name.</param>
+/// <param name="Engine">The engine.</param>
+/// <param name="Environment">The environment.</param>
+/// <param name="Host">The server's DNS name or IP address.</param>
+/// <param name="Port">The server's port.</param>
+/// <param name="Catalog">The database's name on its server.</param>
+/// <param name="CreatedBy">Who registered it.</param>
+/// <param name="CreatedAt">When it was registered.</param>
+/// <param name="ModifiedBy">Who changed it last.</param>
+/// <param name="ModifiedAt">When it was changed last.</param>
+public sealed record DatabaseDetails(
+    DatabaseId Id,
+    DatabaseName Name,
+    DatabaseEngine Engine,
+    EnvironmentName Environment,
+    HostName Host,
+    PortNumber Port,
+    CatalogName Catalog,
+    UserId CreatedBy,
+    DateTimeOffset CreatedAt,
+    UserId ModifiedBy,
+    DateTimeOffset ModifiedAt);
+
+/// <summary>Handles <see cref="GetDatabase"/>.</summary>
+public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<GetDatabase, DatabaseDetails?>
+{
+    /// <inheritdoc />
+    public async ValueTask<DatabaseDetails?> Handle(GetDatabase query, CancellationToken cancellationToken)
+        => await db.Databases
+            .AsNoTracking()
+            .Where(database => database.Id == query.Id)
+            .Select(database => new DatabaseDetails(
+                database.Id,
+                database.Name,
+                database.Engine,
+                database.Environment,
+                database.Host,
+                database.Port,
+                database.Catalog,
+                database.CreatedBy,
+                database.CreatedAt,
+                database.ModifiedBy,
+                database.ModifiedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+}

@@ -1,0 +1,55 @@
+// Local development only: one command (`aspire run`) starts Grant, its database,
+// a development OpenID Connect provider and sample databases for Grant to govern.
+// Production runs the container image with configuration from the platform.
+var builder = DistributedApplication.CreateBuilder(args);
+
+// Grant's own store: one database, one schema per module.
+var postgres = builder.AddPostgres("postgres")
+    .WithDataVolume()
+    .WithPgWeb();
+var grantDb = postgres.AddDatabase("grantdb");
+
+// Databases Grant governs, to try the connectors against both supported engines.
+builder.AddPostgres("target-postgres").AddDatabase("sales");
+builder.AddSqlServer("target-sqlserver").AddDatabase("hr");
+
+// Development OIDC provider. A plain container: the Aspire Keycloak integration is
+// preview only. The realm (the `grant` client, its roles, the users alice, an
+// inventory administrator, and bob, a reader) is imported from ./Realms; the client
+// secret and the users' password come from secret parameters, never from the file.
+var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", secret: true);
+var oidcClientSecret = builder.AddParameter("oidc-client-secret", secret: true);
+var devUserPassword = builder.AddParameter("dev-user-password", secret: true);
+var keycloak = builder.AddContainer("keycloak", "quay.io/keycloak/keycloak", "26.8.2")
+    .WithArgs("start-dev", "--import-realm")
+    .WithBindMount("./Realms", "/opt/keycloak/data/import", isReadOnly: true)
+    .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+    .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", keycloakAdminPassword)
+    .WithEnvironment("GRANT_CLIENT_SECRET", oidcClientSecret)
+    .WithEnvironment("GRANT_DEV_USER_PASSWORD", devUserPassword)
+    .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "http")
+    .WithLifetime(ContainerLifetime.Persistent);
+
+var migrations = builder.AddDotnetProject("migrations", "../Grant.MigrationService/Grant.MigrationService.csproj")
+    .WithReference(grantDb)
+    .WaitFor(grantDb);
+
+var host = builder.AddDotnetProject("host", "../Grant.Host/Grant.Host.csproj")
+    .WithReference(grantDb)
+    .WaitForCompletion(migrations)
+    .WaitFor(keycloak)
+    .WithEnvironment("Authentication__Oidc__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/grant"))
+    .WithEnvironment("Authentication__Oidc__ClientId", "grant")
+    .WithEnvironment("Authentication__Oidc__ClientSecret", oidcClientSecret)
+    .WithExternalHttpEndpoints();
+
+// The SPA in development: Vite serves it on a fixed port (the realm's redirect URIs
+// name it) and proxies /api, /bff and the OIDC callbacks to the host, so the browser
+// sees a single origin.
+builder.AddViteApp("web", "../web")
+    .WithPnpm()
+    .WithEndpoint("http", endpoint => endpoint.Port = 5173)
+    .WithReference(host)
+    .WaitFor(host);
+
+await builder.Build().RunAsync();

@@ -1,0 +1,39 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+    <File Path=".editorconfig" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Grant.AppHost/Grant.AppHost.csproj" />
+    <Project Path="src/Grant.Host/Grant.Host.csproj" />
+    <Project Path="src/Grant.MigrationService/Grant.MigrationService.csproj" />
+    <Project Path="src/Grant.ServiceDefaults/Grant.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Access/">
+    <Project Path="src/Modules/Access/Grant.Access.Contracts/Grant.Access.Contracts.csproj" />
+    <Project Path="src/Modules/Access/Grant.Access/Grant.Access.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Audit/">
+    <Project Path="src/Modules/Audit/Grant.Audit.Contracts/Grant.Audit.Contracts.csproj" />
+    <Project Path="src/Modules/Audit/Grant.Audit/Grant.Audit.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Credentials/">
+    <Project Path="src/Modules/Credentials/Grant.Credentials.Contracts/Grant.Credentials.Contracts.csproj" />
+    <Project Path="src/Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Inventory/">
+    <Project Path="src/Modules/Inventory/Grant.Inventory.Contracts/Grant.Inventory.Contracts.csproj" />
+    <Project Path="src/Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/Grant.SharedKernel/Grant.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Grant.ArchitectureTests/Grant.ArchitectureTests.csproj" />
+    <Project Path="tests/Grant.IntegrationTests/Grant.IntegrationTests.csproj" />
+    <Project Path="tests/Grant.UnitTests/Grant.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>grant-host-6f1d2c84-5a0e-4f43-9b0d-2c7a1e9d4b51</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Grant.ServiceDefaults/Grant.ServiceDefaults.csproj" />
+    <ProjectReference Include="../Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj" />
+    <ProjectReference Include="../Modules/Access/Grant.Access/Grant.Access.csproj" />
+    <ProjectReference Include="../Modules/Audit/Grant.Audit/Grant.Audit.csproj" />
+    <ProjectReference Include="../Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AdCodicem.ValueObjects.AspNetCore.Http" />
+    <PackageReference Include="AdCodicem.ValueObjects.OpenApi" />
+    <PackageReference Include="Aspire.Npgsql" />
+    <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Mediator.SourceGenerator" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+</Project>

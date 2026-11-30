@@ -1,0 +1,53 @@
+using Grant.Inventory.Contracts;
+using Grant.Inventory.Domain;
+
+namespace Grant.UnitTests.Inventory;
+
+public sealed class ManagedDatabaseTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Register_should_keep_the_given_values()
+    {
+        var id = DatabaseId.New(Now);
+
+        var database = ManagedDatabase.Register(
+            id,
+            DatabaseName.Create("Sales"),
+            DatabaseEngine.SqlServer,
+            EnvironmentName.Create("production"),
+            HostName.Create("sales-db.internal.example"),
+            PortNumber.Create(1433),
+            CatalogName.Create("sales"));
+
+        database.Id.Should().Be(id);
+        database.Engine.Should().Be(DatabaseEngine.SqlServer);
+        database.Port.Should().Be(PortNumber.Create(1433));
+    }
+
+    [Fact]
+    public void Register_should_throw_when_engine_is_unknown()
+    {
+        var register = () => ManagedDatabase.Register(
+            DatabaseId.New(Now),
+            DatabaseName.Create("Sales"),
+            (DatabaseEngine)42,
+            EnvironmentName.Create("production"),
+            HostName.Create("sales-db.internal.example"),
+            PortNumber.Create(5432),
+            CatalogName.Create("sales"));
+
+        register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("engine");
+    }
+
+    [Fact]
+    public void New_should_order_identifiers_by_creation_time()
+    {
+        var first = DatabaseId.New(Now);
+        var second = DatabaseId.New(Now.AddMilliseconds(1));
+
+        first.Value.Version.Should().Be(7);
+        first.Should().BeLessThan(second);
+    }
+}

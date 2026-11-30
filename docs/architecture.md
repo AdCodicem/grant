@@ -1,0 +1,97 @@
+# Architecture of the code
+
+How the solution is laid out, which dependencies are allowed, and where a new
+feature goes. The architecture tests (`tests/Grant.ArchitectureTests`) enforce
+the dependency rules: a change that breaks one fails the build.
+
+## Shape
+
+A **modular monolith**: one deployable host, one module per business capability,
+each module organized in **vertical slices** (one folder per use case). Modules
+can become services later, because they only know each other's contracts.
+
+```text
+src/
+  Grant.Host/                 The only web host: composition root, backend for frontend
+                              (OIDC sign-in, session cookie), the /api group, the SPA's files
+  Grant.MigrationService/     One-shot worker: applies every module's migrations, then exits
+  Grant.AppHost/              Aspire, local development only: PostgreSQL, Keycloak, sample
+                              target databases, the host and the SPA
+  Grant.ServiceDefaults/      Telemetry (OpenTelemetry, Serilog over OTLP), health checks, resilience
+  Shared/Grant.SharedKernel/  What every module shares: UserId, audit fields and their
+                              interceptor, the module database abstraction
+  Modules/<Module>/
+    Grant.<Module>/           Domain, Persistence, Features/<UseCase>/, <Module>Module.cs
+    Grant.<Module>.Contracts/ What other modules may reference: identifiers, enums, messages
+  web/                        React SPA (Vite), served by the host in production
+tests/
+  Grant.UnitTests/            Domain rules and value objects, no I/O
+  Grant.IntegrationTests/     The host over HTTP against PostgreSQL in a container
+  Grant.ArchitectureTests/    The rules below
+```
+
+| Module | Capability | State |
+| --- | --- | --- |
+| Inventory | The databases Grant governs: engine, environment, endpoint, catalog | First slices: register, read, list |
+| Access | Access requests, their approval by someone other than the requester, time-bound grants | Skeleton; scope from the roadmap |
+| Audit | The append-only record of every decision and action | Skeleton; scope from the roadmap |
+| Credentials | Short-lived accounts on the governed databases (PostgreSQL, SQL Server) | Skeleton; scope from the roadmap |
+
+## Dependency rules
+
+- A module references another module's **`Contracts` project only**, never its
+  internals, its `DbContext` or its tables.
+- Each module owns **one PostgreSQL schema** (`inventory`, ...) through its own
+  `DbContext`; no query joins two schemas.
+- `Grant.SharedKernel` depends on no module.
+- `Contracts` projects know nothing of EF Core.
+- A module's `Domain` knows neither EF Core, ASP.NET Core nor its `Persistence`.
+- Endpoints never touch a `DbContext`: they send a command or a query through
+  Mediator; handlers own the data access.
+- Handlers are `sealed`.
+
+## A request, end to end
+
+1. The SPA calls `/api/inventory/databases` with the session cookie (same origin)
+   and, for a state-changing call, the `X-CSRF: 1` header.
+2. The host authenticates the cookie (deny by default: every endpoint needs a
+   signed-in user unless it says otherwise), checks the endpoint's policy
+   (`inventory.write` needs the `grant-inventory-admin` role), and binds the body:
+   value objects reject an invalid value with RFC 9457 problem details.
+3. The endpoint sends the command (`RegisterDatabase`) through Mediator.
+4. The handler loads or creates the aggregate, saves once; `AuditInterceptor`
+   stamps `CreatedBy`/`ModifiedBy` (the OIDC `sub`) and the times (from
+   `TimeProvider`).
+5. Expected failures are results, not exceptions: `RegisterDatabaseOutcome` is a
+   C# union, mapped to `201` or `409` at the edge.
+
+## Where a new feature goes
+
+- **A use case of an existing module**: `src/Modules/<Module>/Grant.<Module>/Features/<UseCase>/`,
+  with the command or query, its handler and its endpoint; map the endpoint in
+  `<Module>Module.Map<Module>Endpoints`. Unit tests for the domain rules,
+  integration tests for the HTTP contract.
+- **A domain primitive** (an identifier, a code, a name with rules): a value
+  object (`[ValueObject<T>]`) in the module's `Domain`, or in its `Contracts`
+  when other modules use it, with a contract test in `tests/Grant.UnitTests`.
+- **A schema change**: change the model, then
+  `dotnet ef migrations add <Name> --project src/Modules/<Module>/Grant.<Module> --output-dir Persistence/Migrations`;
+  read the generated code and SQL before committing. Migrations run once per
+  release, from `Grant.MigrationService` or a migrations bundle, never at the
+  host's startup.
+- **A new module**: `Grant.<Module>` and `Grant.<Module>.Contracts` under
+  `src/Modules/<Module>/`, an `Add<Module>Module` and `Map<Module>Endpoints`
+  called from `Grant.Host/Program.cs`, its schema registered as an
+  `IModuleDatabase`, and its name added to `ModuleTests.Modules`.
+- **Cross-module behavior**: through the other module's `Contracts` (a query it
+  answers, a message it publishes); decide in an ADR (`docs/adr/`) when it
+  introduces messaging or an outbox.
+
+## Conventions
+
+- Time from `TimeProvider`, instants as `DateTimeOffset`, never `DateTime.Now`.
+- Logs through `ILogger` with `[LoggerMessage]`; never a secret, token or
+  connection string in a log.
+- JSON with System.Text.Json; enums as strings.
+- Queries read with `AsNoTracking` and project to the response; commands load
+  the aggregate tracked and save once.

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>grant-migrations-0b6c1f7e-3d52-4a8e-9c41-7e2f5d8a6c13</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Grant.ServiceDefaults/Grant.ServiceDefaults.csproj" />
+    <ProjectReference Include="../Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj" />
+    <ProjectReference Include="../Modules/Access/Grant.Access/Grant.Access.csproj" />
+    <ProjectReference Include="../Modules/Audit/Grant.Audit/Grant.Audit.csproj" />
+    <ProjectReference Include="../Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Npgsql" />
+  </ItemGroup>
+
+</Project>

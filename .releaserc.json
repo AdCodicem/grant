@@ -89,7 +89,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "test \"$PACKED_VERSION\" = '${nextRelease.version}' || { echo \"::error::semantic-release computed ${nextRelease.version}, but the pack job packed '$PACKED_VERSION'.\" >&2; exit 1; }"
+        "prepareCmd": "test \"$PACKED_VERSION\" = '${nextRelease.version}' || { echo \"::error::semantic-release computed ${nextRelease.version}, but the pack job packed '$PACKED_VERSION'.\" >&2; exit 1; } && node .github/scripts/docs-version.mjs ${nextRelease.version}"
       }
     ],
     [
@@ -103,7 +103,10 @@
       "@semantic-release/git",
       {
         "assets": [
-          "CHANGELOG.md"
+          "CHANGELOG.md",
+          "docs/website/versions.json",
+          "docs/website/versioned_docs/**",
+          "docs/website/versioned_sidebars/**"
         ],
         "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
       }

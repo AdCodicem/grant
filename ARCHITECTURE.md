@@ -1,0 +1,67 @@
+# Architecture
+
+The map of the system: who uses it, what it talks to, what it depends on. The
+layout of the code and its dependency rules are in
+[docs/architecture.md](docs/architecture.md); the reasons behind the current
+shape are in the [decision records](docs/adr/).
+
+## Overview
+
+Grant governs access to production databases. One container image runs one
+ASP.NET Core host that serves the React single-page application, signs users in
+with an external OpenID Connect provider (backend for frontend: the browser
+holds a session cookie, never a token), and exposes an HTTP API under `/api`.
+The host is a modular monolith: Inventory (the governed databases), Access
+(requests, approvals, time-bound grants), Audit (the record of every decision
+and action) and Credentials (short-lived accounts on the governed databases),
+each owning one schema in Grant's PostgreSQL database.
+
+## Actors and actions
+
+| Actor | Can do | Through |
+| --- | --- | --- |
+| Anonymous visitor | Load the SPA's static files, start a sign-in, read `/alive` and `/health` | The host, no session |
+| Signed-in user | Read the inventory; later: request access, see their grants | The SPA and `/api`, with the session cookie |
+| Inventory administrator (`grant-inventory-admin` role) | Register and change databases in the inventory | `/api/inventory`, `X-CSRF` header on writes |
+| Approver (planned, Access module) | Approve or refuse another user's request | `/api/access` |
+| Operator | Deploy the image, run the migrations bundles, configure the provider and secrets | The container platform |
+| Maintainer | Merge, release, manage settings and Apps | GitHub ([GOVERNANCE.md](GOVERNANCE.md)) |
+
+## External interfaces
+
+| Interface | Direction | Protocol, authentication |
+| --- | --- | --- |
+| Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls |
+| Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store |
+| Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account |
+| Credentials module to governed databases (planned) | Outbound | PostgreSQL and SQL Server drivers; least-privilege accounts |
+| Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
+| Health probes | Inbound | `/alive` (liveness), `/health` (readiness), status text only |
+
+## Related repositories
+
+| Repository | Role |
+| --- | --- |
+| [AdCodicem/renovate-config](https://github.com/AdCodicem/renovate-config) | Shared Renovate preset this repository extends |
+| AdCodicem/renovate (private) | The Renovate runner that opens dependency updates |
+
+## Dependencies
+
+- **Package managers and lock files**: NuGet with central package management
+  (`Directory.Packages.props`, exact versions, NuGet audit at every severity);
+  pnpm for the SPA (`src/web/pnpm-lock.yaml`); npm for the release tooling and
+  the documentation site (`package-lock.json`). Base images are pinned by digest.
+- **Licenses**: permissive only in what ships (MIT, Apache-2.0, BSD, ISC,
+  PostgreSQL); `.github/dependency-review-config.yml` holds the allow list.
+  Commercial or relicensed packages (MediatR 13+, AutoMapper 15+,
+  FluentAssertions 8+, Duende) are not used.
+- **Updates**: Renovate, after a three-day release age; non-majors merge once
+  the checks pass, majors wait for the maintainer. Dependabot keeps the alerts.
+- **Vulnerabilities**: NuGet audit fails the build, dependency review blocks a
+  pull request that adds a vulnerable dependency, Grype blocks an image with a
+  critical or high finding.
+
+## Key decisions
+
+Significant, hard-to-reverse decisions are recorded in [`docs/adr/`](docs/adr/).
+This file describes the current shape; the records explain how it got here.

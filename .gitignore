@@ -41,3 +41,7 @@ test-results/
 blob-report/
 .eslintcache
 *.tgz
+
+# Documentation site (Docusaurus)
+docs/website/build/
+docs/website/.docusaurus/

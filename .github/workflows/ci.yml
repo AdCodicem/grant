@@ -328,6 +328,35 @@ jobs:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: container-image
 
+  # --- Documentation site --------------------------------------------------------
+  # Built on every pull request, so a broken page never reaches main; docs.yml
+  # deploys it after a release or a preview.
+
+  docs-build:
+    name: docs build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: docs/website
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: docs/website/.nvmrc
+          cache: npm
+          cache-dependency-path: docs/website/package-lock.json
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+
   # --- Contributions ------------------------------------------------------------
 
   # Developer Certificate of Origin: every commit of a pull request carries a
@@ -398,6 +427,7 @@ jobs:
       - react-e2e
       - container-build
       - container-scan
+      - docs-build
       - dco
       - dependency-review
     runs-on: ubuntu-latest

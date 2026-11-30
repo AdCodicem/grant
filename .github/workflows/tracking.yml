@@ -1,0 +1,94 @@
+name: Tracking
+
+# docs/roadmap.md is the reference for the milestones and their state; GitHub mirrors it, so
+# that issues can be filed under a milestone and its progress read there. Every change to the
+# roadmap, a specification or the label list on main brings the milestones and labels back in
+# line. The "Blocked by" and "Blocks" lines of issue bodies are the reference for GitHub's
+# dependencies between issues: every issue a collaborator opens or edits, and every run, brings
+# them in line. The discussions for the roadmap's open questions are opened only on request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/roadmap.md
+      - docs/milestones/**
+      - .github/labels.json
+      - .github/scripts/sync_tracking.py
+      - .github/workflows/tracking.yml
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      discussions:
+        description: Also open a discussion in Ideas for each open question of the roadmap that has none
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  mirror:
+    name: Milestones and labels
+    if: github.event_name != 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: tracking
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Mirror the roadmap's milestones and the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/sync_tracking.py --apply labels milestones
+
+  # Every run rebuilds the whole set from every body, so a run the concurrency group drops loses
+  # nothing. An issue opened by someone outside the project changes nothing (its lines are
+  # ignored), so it starts no run.
+  dependencies:
+    name: Dependencies between issues
+    if: >-
+      github.event_name != 'issues' ||
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: tracking-dependencies
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Bring GitHub's dependencies in line with the issue bodies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/sync_tracking.py --apply dependencies
+
+  # Remove this job and the workflow_dispatch input when Discussions are off.
+  discussions:
+    name: Discussions for the open questions
+    if: github.event_name == 'workflow_dispatch' && inputs.discussions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      discussions: write
+    concurrency:
+      group: tracking
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Open a discussion for each open question that has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/sync_tracking.py --apply discussions

@@ -1,0 +1,17 @@
+[
+  {"name": "slice", "color": "1d76db", "description": "A slice of the milestone it is filed under, as its specification lists them"},
+  {"name": "debt", "color": "d93f0b", "description": "Known debt: a defect or a missing piece recorded rather than fixed on the way"},
+  {"name": "review", "color": "fbca04", "description": "A milestone's adversarial review, or a finding it kept (docs/milestone-review.md)"},
+  {"name": "maintainer", "color": "5319e7", "description": "Needs the maintainer: a repository setting or an account, not a change a pull request can make"},
+  {"name": "help wanted", "color": "008672", "description": "Wanted from outside: a contribution the maintainers would welcome"},
+  {"name": "dependencies", "color": "0366d6", "description": "Opened by Renovate: a dependency update"},
+  {"name": "security", "color": "b60205", "description": "Opened by Renovate for a vulnerability alert, or a security fix"},
+  {"name": "area: inventory", "color": "c5def5", "description": "The Inventory module: the governed databases"},
+  {"name": "area: access", "color": "c5def5", "description": "The Access module: requests, approvals, time-bound grants"},
+  {"name": "area: audit", "color": "c5def5", "description": "The Audit module: the record of every decision and action"},
+  {"name": "area: credentials", "color": "c5def5", "description": "The Credentials module: short-lived accounts on the governed databases"},
+  {"name": "area: host", "color": "c5def5", "description": "The host: API composition, sign-in (backend for frontend), configuration"},
+  {"name": "area: web", "color": "c5def5", "description": "The React front end (src/web)"},
+  {"name": "area: ci", "color": "c5def5", "description": "Workflows, releases, the container image, repository tooling"},
+  {"name": "area: docs", "color": "c5def5", "description": "Documentation: the site, ADRs, the roadmap"}
+]

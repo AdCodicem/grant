@@ -1,0 +1,33 @@
+name: Milestone slice
+description: One slice of a milestone, as its specification lists it. For maintainers.
+title: "M00 slice 1: "
+labels: [slice]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        File it under its milestone (the sidebar's Milestone field). The milestone's
+        specification in docs/milestones/ holds the design; this issue tracks the slice and is
+        closed by the pull request that completes it.
+  - type: textarea
+    id: scope
+    attributes:
+      label: What the slice delivers
+      description: The part of the specification it covers, with a link to its section.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What closes it
+      description: The tests and exit criteria that must pass.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: >
+        One line each, kept as written: "Blocked by: #12, #13" and "Blocks: #20". The Tracking
+        workflow turns them into GitHub's dependencies between issues.
+      placeholder: "Blocked by: #12"

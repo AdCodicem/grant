@@ -1,0 +1,26 @@
+name: Recorded debt
+description: A defect or a missing piece found on the way and recorded rather than fixed. For maintainers.
+labels: [debt]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing or wrong
+      description: Where it is (file, function, behavior) and how it shows.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it was not fixed on the way
+      description: Out of scope, needs a decision, waits on another milestone...
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: >
+        File it under the milestone that pays it. One line each, kept as written:
+        "Blocked by: #12" and "Blocks: #20".
+      placeholder: "Blocks: #20"

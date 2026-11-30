@@ -14,7 +14,9 @@ holds a session cookie, never a token), and exposes an HTTP API under `/api`.
 The host is a modular monolith: Inventory (the governed databases), Access
 (requests, approvals, time-bound grants), Audit (the record of every decision
 and action) and Credentials (short-lived accounts on the governed databases),
-each owning one schema in Grant's PostgreSQL database.
+each owning one schema in Grant's PostgreSQL database; Policies and Console
+(the governed SQL editor and the MCP server) are planned
+([ADR 3](docs/adr/0003-positioning.md)).
 
 ## Actors and actions
 
@@ -34,7 +36,7 @@ each owning one schema in Grant's PostgreSQL database.
 | Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls |
 | Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store |
 | Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account |
-| Credentials module to governed databases (planned) | Outbound | PostgreSQL and SQL Server drivers; least-privilege accounts |
+| Modules to governed databases (planned): Inventory's connection check (M01), Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | PostgreSQL and SQL Server drivers, with Grant's privileged account on each server, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
 | Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
 | Health probes | Inbound | `/alive` (liveness), `/health` (readiness), status text only |
 

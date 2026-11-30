@@ -92,6 +92,26 @@ OR Oracle, JIT just-in-time, CE Community Edition, EE Enterprise Edition.
   2025-03-17 [CY1]; Teleport's Community terms [T2]; Hoop.dev's free tier
   [H3]; OpenBao's engine list and MPL-2.0 license [OB1], [OB2].
 
+### 1.2 Changes made by the M00 review
+
+The milestone's review ([docs/reviews/M00.md](../reviews/M00.md)) re-read
+Bytebase's pricing, license and access pages [B3], [B4], [B5], [B6], [B7],
+[B11], [B14], [B20], [B27] and Teleport's feature matrix [T2] on 2026-11-30;
+they still say what this document cites them for. It changed:
+
+- **Kviklet** added to [section 3.1](#31-database-devops-and-governed-sql-clients),
+  the summary table and the gaps; the users research relied on it, the grid
+  did not compare it [K1], [K2], [K3].
+- **SQL Server coverage**: SQL Server is covered less than PostgreSQL and
+  MySQL, but Oracle is the least covered engine by the summary table's own
+  count; the paragraph in [section 5](#5-gaps) now says so.
+- **Summary table**: "Records statements" is `Y` only where section 3 names
+  statements, queries or commands (Apono, CloudDM, QueryPie and Cyral move to
+  `?`), and the legend says which cells come from an **Assumption**.
+- **Gaps 1, 2 and 9** and the prose of
+  [section 3.3](#33-just-in-time-access-platforms) take Kviklet and CloudDM
+  into account and keep the markers of the tables.
+
 ## 2. Bytebase in depth
 
 Bytebase is the reference competitor. It presents itself as a platform for
@@ -286,6 +306,7 @@ review), **Masking**. Price is for about 20 users and 10 databases.
 | Yearning | PG MY (no MS, no OR) | Request, serial approval, time-bound query grants | Static, held by platform (**Assumption**) | 90-day append-only log | AI precheck, submission gate | Governed queries | Yes | Yes | Self-hosted | AGPL-3.0; commercial too | Free (AGPL) | SMB, Chinese-speaking (**Assumption**) | [Y1] |
 | CloudDM | PG MS MY OR and 40 more | RBAC, tickets, temporary grants | Static (**Assumption**) | User activity | Rules warn or block | Web console | Yes, tickets | Scripted | Self-hosted | Apache-2.0 | Free | SMB (**Assumption**) | [CD1] |
 | QueryPie ACP | unknown list; PG MY in MCP gateway | Request and approval | unknown | Real-time audit | unknown | unknown | unknown | Yes | Installable CE, Standard, EE | Commercial; CE 5 users | $50 per user per month, 10 minimum: about $12,000 per year | Mid-market to enterprise (**Assumption**) | [QP1], [QP2] |
+| Kviklet | PG MS MY MariaDB, MongoDB | Request, approval by others, time-limited sessions; approvals by role EE | One stored credential per connection | Statements, tied to the user and the request | Review rules per connection; no statement rules on the pages read | Web editor; native clients through a proxy (EE, beta, not MS) | No | unknown | Self-hosted (Docker) | MIT; Enterprise code reserved | Free; EE €8 per user per month: €1,600 to €1,920 per year | SMB (**Assumption**) | [K1], [K2], [K3] |
 
 - **CloudBeaver** is a web SQL client with group permissions and a query audit
   trail; no approval or expiry described [CB1].
@@ -297,6 +318,17 @@ review), **Masking**. Price is for about 20 users and 10 databases.
   Yearning is the closest functional match (frozen approvals, time-bound query
   grants, append-only audit, masking) but is AGPL and covers PG and MySQL only
   [Y1].
+- **Kviklet** (added by the M00 review) is closer still, and permissively
+  licensed: MIT except code reserved for its Enterprise edition, self-hosted,
+  with requests, approval by others, time-limited sessions, OIDC and LDAP
+  sign-in and a record of the statements tied to the user and the request in
+  the free edition, on PostgreSQL, MySQL, MariaDB and SQL Server [K1], [K2],
+  [K3]. Requests are for connections that map to one database user whose
+  password Kviklet keeps: users get no database account of their own [K2].
+  Enterprise, €8 per user per month (two months free when billed yearly), adds
+  a proxy for the user's own client with a temporary password (PostgreSQL,
+  MySQL, MariaDB, in beta), approvals by role, SAML and an MCP server for
+  agents [K1], [K2].
 - **DataGrip** shares data sources by exporting settings; no permissions or
   audit, so it is out of the grid [DG1].
 
@@ -339,8 +371,11 @@ review), **Masking**. Price is for about 20 users and 10 databases.
 | Entitle (BeyondTrust) | PG, MS 2017 and 2019 (no provisioning), OR | Request, approval, JIT | Ephemeral PG accounts; superuser integration | Grants | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | SaaS (EU, US, CA) plus agent | Commercial | unknown | Enterprise (**Assumption**) | [E1], [E2] |
 
 These platforms grant and revoke real database accounts or roles, then step
-aside: none records or blocks statements on the pages read. All are SaaS, none
-publishes a price. Entitle's docs warn that a revoked PostgreSQL user keeps
+aside: none documents recording or blocking statements on the pages read,
+except P0, which ties actions to users and denies unauthorized ones in a scope
+the pages do not state [P1], [P2]. C1 and Entitle run as SaaS with connectors
+or agents; Apono, Opal and P0 are assumed to (**Assumption**); none publishes a
+price. Entitle's docs warn that a revoked PostgreSQL user keeps
 implicit access through the `public` role unless default privileges are revoked
 [E1]. Indent's site now presents an unrelated AI product [I1].
 
@@ -384,7 +419,9 @@ it (all **Assumptions** on design, built on the sourced mechanisms):
 ## 4. Summary table
 
 Y yes, P partial or paid tier only, N no, ? unknown. Engines are limited to the
-five in scope. *(3p)* marks a third-party price.
+five in scope. *(3p)* marks a third-party price. "Records statements" is Y only
+where section 3 names statements, queries or commands. A cell drawn from a
+section 3 cell marked **Assumption** keeps its value here without the marker.
 
 | Tool | Family | Engines | Access path | Credentials | Records statements | Blocks statements | Editor | Schema | Masking | Self-host | License | Price, 20 users | Segment | Sources |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -394,17 +431,18 @@ five in scope. *(3p)* marks a third-party price.
 | Liquibase | DevOps | 70+ | n/a | n/a | N | Checks | N | Y | N | CLI | FSL / commercial | Quote | Ent | [L1], [L2] |
 | Archery | DevOps | MY OR; PG MS query | Request, approval | Static | ? | MY rules | Y | P | ? | Y | Apache-2.0 | Free | SMB | [AR1], [AR3] |
 | Yearning | DevOps | PG MY | Request, approval, time-bound | Static | Y | Y | Y | Y | Y | Y | AGPL-3.0 | Free | SMB | [Y1] |
-| CloudDM | DevOps | PG MS MY OR | Request, approval, temp | Static | Y | Y | Y | Y | P | Y | Apache-2.0 | Free | SMB | [CD1] |
-| QueryPie ACP | DevOps | ? | Request, approval | ? | Y | ? | ? | ? | Y | Y | Commercial | ~$12k/yr | Mid/Ent | [QP1], [QP2] |
+| CloudDM | DevOps | PG MS MY OR | Request, approval, temp | Static | ? | Y | Y | Y | P | Y | Apache-2.0 | Free | SMB | [CD1] |
+| QueryPie ACP | DevOps | ? | Request, approval | ? | ? | ? | ? | ? | Y | Y | Commercial | ~$12k/yr | Mid/Ent | [QP1], [QP2] |
+| Kviklet | DevOps | PG MS MY | Request, approval, time-limited | Shared per connection | Y | N | Y (web); proxy P | N | ? | Y | MIT plus reserved EE | Free; EE €1.6k to €1.9k/yr | SMB | [K1], [K2] |
 | Teleport | Proxy | PG MS MY OR cloud | RBAC; JIT P | Certificates, auto users | Y | N | P | N | N | Y | AGPL, capped binaries | Quote | Mid/Ent | [T1], [T2] |
 | StrongDM (Delinea) | Proxy | PG MS MY OR | JIT, approval | Proxied | Y | Y | Gateway | N | ? | Gateways | Commercial | ~$12k/yr (3p) | Mid/Ent | [D3], [D7] |
 | Hoop.dev | Proxy | PG MS | Per-statement review | Proxied | Y | P (1 rule free) | Gateway | N | P (1 rule free) | Y | MIT, capped | Quote | SMB/Ent | [H1], [H3] |
 | JumpServer | Proxy | PG MY; MS OR P | Standing; JIT P | Vaulted | Y (sessions) | Filters | Terminal | N | ? | Y | GPL-3.0 / commercial | Quote | All | [J1], [J2] |
 | Formal | Proxy | PG | JIT, approval | Proxied | Y | Y | Gateway | N | Y | Connector | Commercial | ? | Scale-up | [F1] |
-| Cyral (Varonis) | Proxy | ? | JIT policies | Federated | Y | Y | N | N | ? | ? | Commercial | ? | Ent | [CY2] |
+| Cyral (Varonis) | Proxy | ? | JIT policies | Federated | ? | Y | N | N | ? | ? | Commercial | ? | Ent | [CY2] |
 | CyberArk SIA (Idira) | PAM | PG (RDS) | JIT, ZSP | Ephemeral or vaulted | Y | ? | Native | N | ? | N | Commercial | ? | Ent | [C2], [C3] |
 | Delinea | PAM | PG MS MY OR | Checkout, JIT | Vaulted | P | ? | Launchers | N | ? | P | Commercial | ? | Ent | [D2], [DL1] |
-| Apono (1Password) | JIT | PG MY OR cloud | JIT, approval | Dynamic | N | N | N | N | N | N | Commercial | Quote | Ent | [AP1], [AP3] |
+| Apono (1Password) | JIT | PG MY OR cloud | JIT, approval | Dynamic | ? | N | N | N | N | N | Commercial | Quote | Ent | [AP1], [AP3] |
 | Opal | JIT | PG MY cloud | JIT, approval | RDS IAM | N | N | N | N | N | N | Commercial | Quote | Mid/Ent | [O1] |
 | C1 | JIT | PG | Request, review | Role grants | N | N | N | N | N | P | Commercial | Quote | Ent | [CO1], [CO2] |
 | P0 Security | JIT | ? | JIT | Dynamic | ? | ? | N | N | N | N | Commercial | Quote | Scale-up | [P1], [P2] |
@@ -430,17 +468,25 @@ confirms the needs with users.
    run. Bytebase has every step except a grant on the database, but JIT,
    approval and audit are Enterprise, quote-only, and the gating code is
    proprietary [B2], [B3], [B7]; Community even grants requested roles without
-   approval [B36]. Teleport Community is free only below 100 employees and
-   $10M revenue, with CLI-only requests and GitHub-only SSO [T2]. Hoop.dev is
-   MIT but capped at one guardrail and one masking rule [H3]. JumpServer keeps
-   approvals in Enterprise [J2]. Yearning has the loop as a console but is AGPL
-   and covers PG and MySQL only [Y1].
+   approval [B36]. Two free, permissively licensed consoles come closest:
+   CloudDM (Apache-2.0) handles requests and temporary grants, and Kviklet (MIT)
+   requests, approval, time-limited sessions and a statement record tied to the
+   request, both in their own web editor through a credential they hold, so the
+   grant is never on the database itself [CD1], [K1], [K2] (for CloudDM, the
+   credential model is an **Assumption**). Teleport Community is free only below
+   100 employees and $10M revenue, with CLI-only requests and GitHub-only SSO
+   [T2]. Hoop.dev is MIT but capped at one guardrail and one masking rule [H3].
+   JumpServer keeps approvals in Enterprise [J2]. Yearning has the loop as a
+   console but is AGPL and covers PG and MySQL only [Y1].
 2. **Native clients with a per-user database identity are commercial or
    workflow-free.** Bytebase shares one service credential and offers only its
    web editor, API and MCP [B11], [B13]. Per-user identities come from Teleport
    (capped Community), commercial proxies or JIT SaaS (StrongDM, Formal,
    Entitle, P0, Apono), or from secret managers and cloud IAM that have no
-   approval workflow [T2], [D5], [F1], [E1], [P2], [V1], [AW1], [G1].
+   approval workflow [T2], [D5], [F1], [E1], [P2], [V1], [AW1], [G1]. Kviklet
+   Enterprise lets users keep their client through its proxy, but with a
+   temporary password into Kviklet rather than a database identity, and not on
+   SQL Server [K2].
 3. **Access governance and statement governance live in different products.**
    JIT platforms grant and revoke but record and block nothing; proxies record
    and block but put approvals in paid tiers; Atlas and Liquibase review schema
@@ -474,24 +520,34 @@ confirms the needs with users.
    (dynamic secrets on the $40 Advanced tier, approvals in Enterprise) need a
    policy and approval layer in front [V1], [V3], [OB1], [IN2].
 9. **Price floor.** Where prices are public, governed access for 20 users goes
-   from about $2,400 a year (Entra P2, Azure only) through $4,800 to $9,600
-   (Infisical) to about $12,000 (QueryPie; StrongDM per third parties)
-   [MS5], [IN2], [QP2], [D7]; most vendors quote only. Nothing between free but
-   partial and about $10,000 a year covers the loop on several engines.
+   from about €1,600 to €1,920 a year (Kviklet Enterprise) and $2,400 (Entra
+   P2, Azure only) through $4,800 to $9,600 (Infisical) to about $12,000
+   (QueryPie; StrongDM per third parties) [K1], [MS5], [IN2], [QP2], [D7]; most
+   vendors quote only. Below about $10,000 a year, only Kviklet Enterprise
+   covers request, approval, expiry and a statement record on several engines,
+   through a credential it holds; nothing priced in that range covers the loop
+   with a grant on the database itself on several engines outside one cloud.
 10. **Masking for a small self-hosting team.** Bytebase Enterprise only [B2];
     Hoop.dev one rule free [H3]; Yearning under AGPL [Y1]; CloudDM by script
     [CD1].
 
-**SQL Server coverage.** SQL Server is the least covered of the five engines.
-RDS IAM does not support it, Cloud SQL IAM pages name only PG and MySQL
-[AW1], [G1]; OpenBao and Yearning do not list it [OB1], [Y1]; Archery queries it but
-cannot review changes on it [AR1]; Entitle supports 2017 and 2019 without user
-provisioning [E2]; JumpServer and Atlas put it in paid tiers [J2], [AT2]; Teleport
-needs PKINIT for self-hosted SQL Server [T1]. Native coverage comes from
-Bytebase (review rules, schema sync, editor) [B19], [B43], Azure SQL with Entra
-(Azure only) [MS1], Vault Community's MSSQL plugin [V1], StrongDM, Hoop.dev and
-CloudDM [D3], [H1], [CD1]. No permissively licensed, self-hosted tool gives
-time-bound, approved, per-user SQL Server access to native clients such as SSMS
+**SQL Server coverage.** SQL Server is covered less than PostgreSQL and MySQL,
+and Oracle less still: of the 29 tools in the summary table, 24 list PostgreSQL,
+18 MySQL, 12 SQL Server (2 more in a paid tier only) and 9 Oracle (3 more in a
+paid tier only). AWS and Google Cloud IAM authentication, OpenBao and Yearning
+leave both out; Hoop.dev, Kviklet and Entra cover SQL Server but not Oracle,
+Apono the reverse. That Oracle's gaps matter less to the first segment, whose
+only first-hand account runs SQL Server ([users](users.md)), is an
+**Assumption**. RDS IAM does not support SQL Server, Cloud SQL IAM pages name
+only PG and MySQL [AW1], [G1]; OpenBao and Yearning do not list it [OB1], [Y1];
+Archery queries it but cannot review changes on it [AR1]; Entitle supports 2017
+and 2019 without user provisioning [E2]; JumpServer and Atlas put it in paid
+tiers [J2], [AT2]; Teleport needs PKINIT for self-hosted SQL Server [T1]. Native
+coverage comes from Bytebase (review rules, schema sync, editor) [B19], [B43],
+Azure SQL with Entra (Azure only) [MS1], Vault Community's MSSQL plugin [V1],
+StrongDM, Hoop.dev and CloudDM [D3], [H1], [CD1], and Kviklet's editor, not its
+proxy [K2]. No permissively licensed, self-hosted tool gives time-bound,
+approved, per-user SQL Server access to native clients such as SSMS
 (**Assumption** from the tables above).
 
 **AI agents as requesters.** The field has turned to agents: Bytebase agents get
@@ -652,6 +708,12 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 - [G1] Cloud SQL for PostgreSQL IAM authentication: <https://docs.cloud.google.com/sql/docs/postgres/iam-authentication>
 - [G2] Cloud SQL for MySQL IAM authentication: <https://docs.cloud.google.com/sql/docs/mysql/iam-authentication>
 
+### Added by the M00 review
+
+- [K1] Kviklet home page, features and pricing: <https://kviklet.dev/>
+- [K2] Kviklet repository and README: <https://github.com/kviklet/kviklet>
+- [K3] Kviklet `LICENSE.md`: <https://github.com/kviklet/kviklet/blob/main/LICENSE.md>
+
 [B1]: https://www.bytebase.com/
 [B2]: https://www.bytebase.com/pricing/
 [B3]: https://www.bytebase.com/pricing.md
@@ -779,3 +841,6 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 [MS5]: https://www.microsoft.com/en-us/security/business/microsoft-entra-pricing
 [G1]: https://docs.cloud.google.com/sql/docs/postgres/iam-authentication
 [G2]: https://docs.cloud.google.com/sql/docs/mysql/iam-authentication
+[K1]: https://kviklet.dev/
+[K2]: https://github.com/kviklet/kviklet
+[K3]: https://github.com/kviklet/kviklet/blob/main/LICENSE.md

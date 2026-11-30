@@ -22,7 +22,7 @@ Indicative size: **S** ≈ one session, **M** ≈ two or three, **L** ≈ a hand
 
 | # | Milestone | Size | Depends on | State |
 |---|-----------|------|------------|-------|
-| M00 | Market study | M | — | in progress |
+| M00 | Market study | M | — | done |
 | M01 | Database inventory | M | M00 | to do |
 | M02 | Access requests and approvals | L | M01 | to do |
 | M03 | Audit trail | M | M02 | to do |
@@ -40,10 +40,11 @@ A row's *Depends on* names the milestones whose deliverables it builds on. The
 state is `to do`, `in progress` or `done`.
 
 The order follows the positioning ([ADR 3](adr/0003-positioning.md)): the
-native access loop first (M01 to M04), which no self-hosted, permissively
-licensed tool covers; then what makes it trustworthy in production (M05, M06);
-then the governed path for statements (M07 to M09); then backends and engines
-(M10 to M12). Only the next milestone has a specification; the others have a
+native access loop first, requests, approvals and short-lived accounts of the
+requester's own (M01 to M04), closed by the statement record collected from
+the engines (M05), which together no self-hosted, permissively licensed tool
+covers; then break-glass access (M06); then the governed path for statements
+(M07 to M09); then backends and engines (M10 to M12). Only the next milestone has a specification; the others have a
 goal and a few framing issues, and are specified when they come next.
 
 ---
@@ -140,5 +141,5 @@ into a milestone.
 | Subject | What would trigger it |
 |---------|-----------------------|
 | A wire-protocol proxy, so that native clients go through the statement policies too | Users who need policies enforced in psql, SSMS or DBeaver, not only in Grant's editor |
-| Sensitive data classification and masking | Regulated users who must mask card or personal data in what Grant shows (PCI DSS 3.4.1) |
+| Sensitive data classification and masking | Regulated or certified users who must mask card or personal data in what Grant shows (PCI DSS 3.4.1, ISO 27001 A.8.11) |
 | Engines beyond the relational ones (MongoDB, Redis) | Users who would adopt Grant if it governed their engine |

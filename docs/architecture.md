@@ -32,10 +32,10 @@ tests/
 
 | Module | Capability | State |
 | --- | --- | --- |
-| Inventory | The databases Grant governs: engine, environment, endpoint, catalog | First slices: register, read, list |
-| Access | Access requests, their approval by someone other than the requester, time-bound grants | Skeleton; scope from the roadmap |
-| Audit | The append-only record of every decision and action | Skeleton; scope from the roadmap |
-| Credentials | Short-lived accounts on the governed databases (PostgreSQL, SQL Server) | Skeleton; scope from the roadmap |
+| Inventory | The databases Grant governs: engine, environment, endpoint, catalog, owners, the reference to Grant's connection | First slices: register, read, list; the rest in M01 |
+| Access | Access requests, their approval by someone other than the requester, time-bound grants, break-glass | Skeleton; M02, M06 |
+| Audit | The append-only record of every decision and action, and the statements collected from the engines' own audit | Skeleton; M03, M05 |
+| Credentials | Short-lived accounts on the governed databases (PostgreSQL, SQL Server), then secret managers and cloud identity as backends | Skeleton; M04, M10 |
 | Policies | Statement policies and the risk of a statement (M07) | Planned |
 | Console | The governed SQL editor and the MCP server for agents (M08, M09) | Planned |
 

@@ -16,8 +16,8 @@ holds which credential, and how decisions are made.
 | --- | --- |
 | Repository administration, rulesets, settings | @AdCodicem (multi-factor authentication required) |
 | `release` environment (publishing approval, registry trusted publishing) | @AdCodicem, the required reviewer |
-| Release GitHub App, shared by the account's repositories (changelog commit, tags, draft releases) | Installed on this repository, owned by @AdCodicem; its key lives only in the `release` environment |
-| Renovate GitHub App, ID 186519524 (dependency updates) | Installed on this repository; its key lives in the `AdCodicem/renovate` runner |
+| Release GitHub App `adcodicem-release`, ID 5993342, shared by the account's repositories (changelog commit, tags, draft releases) | Installed on this repository, owned by @AdCodicem; may bypass the `main` ruleset; its key lives only in the `release` environment |
+| Renovate GitHub App `adcodicem-renovate`, ID 5953776 (dependency updates) | Installed on this repository; exempt from the `main-human-gates` ruleset; its key lives in the `AdCodicem/renovate` runner |
 | Private vulnerability reports and security advisories | @AdCodicem |
 | Container images on `ghcr.io/adcodicem/grant` | Pushed only by `container.yml` with the run's `GITHUB_TOKEN`; package settings owned by @AdCodicem |
 

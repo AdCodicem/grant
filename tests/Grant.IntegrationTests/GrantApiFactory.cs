@@ -1,11 +1,13 @@
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
 using Respawn;
 using Serilog.Core;
@@ -20,6 +22,8 @@ namespace Grant.IntegrationTests;
 public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+
+    public const string EndSessionEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/logout";
 
     private PostgreSqlContainer? _postgres;
     private Respawner? _respawner;
@@ -111,6 +115,14 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             services.AddSingleton<ILogEventSink>(CapturedLogs.Shared);
             services.AddAuthentication(TestAuthenticationHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+            // The provider's metadata, as discovery would read it: no call leaves the test.
+            services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+                options.Configuration = new OpenIdConnectConfiguration
+                {
+                    Issuer = "https://identity.invalid/realms/grant",
+                    AuthorizationEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/auth",
+                    EndSessionEndpoint = EndSessionEndpoint,
+                });
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.DefaultScheme = TestAuthenticationHandler.SchemeName;

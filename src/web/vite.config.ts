@@ -25,6 +25,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Form tests type field by field; under coverage instrumentation they outgrow 5 s.
+    testTimeout: 15_000,
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",

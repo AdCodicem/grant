@@ -31,4 +31,13 @@ export function signInUrl(returnPath: string): string {
   return `/bff/login?${new URLSearchParams({ returnUrl: returnPath }).toString()}`;
 }
 
-export const signOut = () => api.post<undefined>("/bff/logout");
+/**
+ * Ends the session here, then returns where the browser goes to end it at the
+ * provider too.
+ */
+export async function signOut(): Promise<string> {
+  const answer = await api.post<{ location?: string } | undefined>(
+    "/bff/logout",
+  );
+  return answer?.location ?? "/";
+}

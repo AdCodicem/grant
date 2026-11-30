@@ -13,6 +13,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 
 import { errorMessage } from "../api/client";
 import { signInUrl, signOut } from "../api/session";
+import { leaveTo } from "../browser";
 import { useSession } from "../session/useSession";
 
 /** The frame of every page: the header, and the sign-in screen when nobody is signed in. */
@@ -54,8 +55,7 @@ export function Layout() {
   }
 
   const handleSignOut = async () => {
-    await signOut();
-    window.location.assign("/");
+    leaveTo(await signOut());
   };
 
   return (

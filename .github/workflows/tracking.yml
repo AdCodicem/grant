@@ -39,7 +39,7 @@ jobs:
       group: tracking
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Mirror the roadmap's milestones and the labels
@@ -64,7 +64,7 @@ jobs:
       group: tracking-dependencies
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Bring GitHub's dependencies in line with the issue bodies
@@ -85,7 +85,7 @@ jobs:
       group: tracking
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Open a discussion for each open question that has none

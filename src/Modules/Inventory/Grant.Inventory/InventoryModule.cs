@@ -1,5 +1,7 @@
+using Grant.Inventory.Features.DefineEnvironment;
 using Grant.Inventory.Features.GetDatabase;
 using Grant.Inventory.Features.ListDatabases;
+using Grant.Inventory.Features.ListEnvironments;
 using Grant.Inventory.Features.RegisterDatabase;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
@@ -20,7 +22,7 @@ public static class InventoryModule
     /// <summary>Who may read the inventory.</summary>
     public const string ReadPolicy = "inventory.read";
 
-    /// <summary>Who may register or change databases.</summary>
+    /// <summary>Who may register or change databases and environments.</summary>
     public const string WritePolicy = "inventory.write";
 
     /// <summary>The role that grants <see cref="WritePolicy"/>.</summary>
@@ -55,6 +57,8 @@ public static class InventoryModule
         group.MapRegisterDatabase();
         group.MapGetDatabase();
         group.MapListDatabases();
+        group.MapDefineEnvironment();
+        group.MapListEnvironments();
         return api;
     }
 

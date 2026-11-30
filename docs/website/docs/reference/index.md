@@ -14,9 +14,24 @@ an interactive reference at `/scalar`.
 
 | Method | Route | Permission | Does |
 | --- | --- | --- | --- |
-| `POST` | `/api/inventory/databases` | `grant-inventory-admin` role | Registers a database |
-| `GET` | `/api/inventory/databases` | signed in | Lists databases, by name; `?environment=` filters |
+| `PUT` | `/api/inventory/environments/{name}` | `grant-inventory-admin` role | Defines an environment and its kind, or changes its kind |
+| `GET` | `/api/inventory/environments` | signed in | Lists environments and their kind, by slug |
+| `POST` | `/api/inventory/databases` | `grant-inventory-admin` role | Registers a database in a defined environment |
+| `GET` | `/api/inventory/databases` | signed in | Lists databases, by name; `?environment=` and `?kind=` filter |
 | `GET` | `/api/inventory/databases/{id}` | signed in | Reads one database |
+
+Enumerations travel as lowercase names:
+
+| Field | Values |
+| --- | --- |
+| `engine` | `postgresql`, `sqlserver` |
+| `kind`, `environmentKind` | `production`, `non-production` |
+| `hosting` | `self-managed`, `amazon-rds`, `azure`, `cloud-sql` |
+
+An environment's slug is free (`production`, `staging-eu`); its kind is what
+approval rules and policies key on. A database belongs to a defined
+environment and takes its kind from it: reclassifying an environment
+reclassifies its databases.
 
 ## Session (backend for frontend)
 

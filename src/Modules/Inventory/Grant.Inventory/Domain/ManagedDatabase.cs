@@ -11,6 +11,7 @@ public sealed class ManagedDatabase : IAuditable
         DatabaseName name,
         DatabaseEngine engine,
         EnvironmentName environment,
+        DatabaseHosting hosting,
         HostName host,
         PortNumber port,
         CatalogName catalog)
@@ -19,6 +20,7 @@ public sealed class ManagedDatabase : IAuditable
         Name = name;
         Engine = engine;
         Environment = environment;
+        Hosting = hosting;
         Host = host;
         Port = port;
         Catalog = catalog;
@@ -33,8 +35,11 @@ public sealed class ManagedDatabase : IAuditable
     /// <summary>The engine that runs the database.</summary>
     public DatabaseEngine Engine { get; private set; }
 
-    /// <summary>The environment the database belongs to.</summary>
+    /// <summary>The environment the database belongs to; its kind is the environment's.</summary>
     public EnvironmentName Environment { get; private set; }
+
+    /// <summary>Who runs the server: the organization itself or a cloud service.</summary>
+    public DatabaseHosting Hosting { get; private set; }
 
     /// <summary>The server's DNS name or IP address.</summary>
     public HostName Host { get; private set; }
@@ -63,6 +68,7 @@ public sealed class ManagedDatabase : IAuditable
         DatabaseName name,
         DatabaseEngine engine,
         EnvironmentName environment,
+        DatabaseHosting hosting,
         HostName host,
         PortNumber port,
         CatalogName catalog)
@@ -72,6 +78,11 @@ public sealed class ManagedDatabase : IAuditable
             throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown database engine.");
         }
 
-        return new ManagedDatabase(id, name, engine, environment, host, port, catalog);
+        if (!Enum.IsDefined(hosting))
+        {
+            throw new ArgumentOutOfRangeException(nameof(hosting), hosting, "Unknown database hosting.");
+        }
+
+        return new ManagedDatabase(id, name, engine, environment, hosting, host, port, catalog);
     }
 }

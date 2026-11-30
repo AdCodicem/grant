@@ -1,0 +1,40 @@
+# Normalize line endings: LF in the repository and in working copies.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaries are never diffed or normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+
+# Generated files: collapsed in diffs, excluded from language statistics.
+CHANGELOG.md linguist-generated
+.github/workflows/actions.lock linguist-generated
+*.lock linguist-generated
+pnpm-lock.yaml linguist-generated
+package-lock.json linguist-generated
+uv.lock linguist-generated
+
+# Visual Studio rewrites a .sln with CRLF line endings: keep them, or every save
+# shows a whole-file diff. (.slnx is XML and keeps LF.)
+*.sln text eol=crlf
+
+# Binary artifacts that may be committed as test data
+*.dll binary
+*.exe binary
+*.nupkg binary
+*.snupkg binary

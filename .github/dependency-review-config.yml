@@ -1,0 +1,30 @@
+# GitHub dependency review (ci.yml, the dependency-review job): the policy of
+# SECURITY.md, "Vulnerability management policy". A change that adds a
+# dependency with a known vulnerability of moderate severity or higher, a
+# malware advisory, or a license outside this list fails the gate.
+fail-on-severity: moderate
+fail-on-scopes:
+  - runtime
+  - development
+  - unknown
+# Licenses compatible with the project's own; extend with care, and never
+# with a copyleft license for code that ships unless the project's license
+# allows it.
+allow-licenses:
+  - MIT
+  - MIT-0
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - PSF-2.0
+  - Python-2.0
+  - MPL-2.0
+  - PostgreSQL
+  - 0BSD
+  - Unlicense
+# Advisories that do not affect this project, each with its reason, and a VEX
+# statement published as SECURITY.md says:
+# allow-ghsas:
+#   - GHSA-xxxx-xxxx-xxxx  # reason
+comment-summary-in-pr: never

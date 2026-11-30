@@ -1,0 +1,13 @@
+coverage:
+  status:
+    patch:
+      default:
+        target: 95%
+    project:
+      default:
+        threshold: 0.5%
+ignore:
+  - "tests/**"
+  - "src/web/e2e/**"
+  - "**/Persistence/Migrations/**"
+  - "src/Grant.AppHost/**"

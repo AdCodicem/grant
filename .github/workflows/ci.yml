@@ -1,0 +1,412 @@
+name: ci
+
+# Every job runs on every pull request and every push to main. `gate` fails
+# unless every other job succeeded: the ruleset on main requires `gate` alone
+# (plus the jobs of lint.yml), so adding a job never means editing the ruleset.
+# release.yml and preview.yml call this workflow before publishing anything.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # --- .NET ------------------------------------------------------------------
+
+  dotnet-format:
+    name: dotnet format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Whitespace only, in folder mode: no restore, no build. The style and
+      # naming rules of .editorconfig are enforced by the build itself
+      # (EnforceCodeStyleInBuild with TreatWarningsAsErrors).
+      - name: Check formatting
+        run: dotnet format whitespace --folder --verify-no-changes
+
+  dotnet-build:
+    name: dotnet build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # tokenless Codecov upload
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      # Each module's model must match its migrations: a model change without a
+      # migration fails here. One line per module that owns a schema.
+      - name: Check for pending EF Core model changes
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --no-build --configuration Release \
+            --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
+
+      # Microsoft.Testing.Platform mode (global.json `test.runner`). Integration
+      # tests use Testcontainers: ubuntu-latest runners have Docker, and CI=true
+      # makes a missing Docker fail instead of skipping.
+      - name: Test
+        run: >-
+          dotnet test --configuration Release --no-build
+          --results-directory TestResults
+          --coverage --coverage-output-format cobertura
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v7
+        with:
+          directory: TestResults
+          flags: dotnet
+          # Pull requests from forks cannot request an OIDC token; Codecov takes
+          # their uploads without one on public repositories.
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          fail_ci_if_error: false
+
+  # --- React front end (src/web) ----------------------------------------------
+  # An application runs on one Node.js version, the one .nvmrc pins: no matrix.
+
+  react-lint:
+    name: react lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm run format:check
+      - name: Lint
+        run: pnpm run lint
+
+  react-typecheck:
+    name: react typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm run typecheck
+
+  react-test:
+    name: react test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # tokenless Codecov upload
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Test
+        run: pnpm run test:coverage
+      - name: Coverage summary
+        run: |
+          # shellcheck disable=SC2016 # ${...} are JavaScript template literals
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const total = JSON.parse(readFileSync("coverage/coverage-summary.json", "utf8")).total;
+            const rows = ["lines", "branches", "functions", "statements"].map((k) => `| ${k} | ${total[k].pct} % |`);
+            console.log(["### Coverage (React)", "", "| Metric | Covered |", "| --- | --- |", ...rows].join("\n"));
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          files: src/web/coverage/lcov.info
+          flags: react
+          fail_ci_if_error: false
+
+  react-build:
+    name: react build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The same build the image runs; the image builds again from the released
+      # commit, so nothing built for a pull request is ever shipped.
+      - name: Build
+        run: pnpm run build
+
+  # Browsers come from Playwright's own installer, at the version the lock file
+  # pins; no install script runs.
+  react-e2e:
+    name: react e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pnpm run test:e2e
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: src/web/playwright-report/
+          retention-days: 14
+
+  # --- Container image --------------------------------------------------------
+  # The Dockerfile is third-party code in practice: it runs with a read-only
+  # token, and the scan reads the archive it wrote. container.yml scans again
+  # the image it pushes.
+
+  container-build:
+    name: container build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          outputs: type=oci,dest=image.tar
+
+      # Named apart from container.yml's `image`: release.yml runs both
+      # workflows in one run, where artifact names must be unique.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: container-image
+          path: image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  container-scan:
+    name: container scan
+    needs: container-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # SARIF upload to code scanning
+      actions: read # SARIF upload on a private repository
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: container-image
+
+      # Fails on critical and high vulnerabilities. A vulnerability that does
+      # not apply is ignored in .grype.yaml, with its reason and an end date.
+      - id: scan
+        uses: anchore/scan-action@v7
+        with:
+          image: oci-archive:image.tar
+          severity-cutoff: high
+          fail-build: true
+          output-format: sarif
+
+      # A pull request from a fork gets a read-only token: it cannot upload,
+      # and the scan result still decides the job.
+      - if: >-
+          ${{ !cancelled() && steps.scan.outputs.sarif != ''
+          && (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: container-image
+
+  # --- Contributions ------------------------------------------------------------
+
+  # Developer Certificate of Origin: every commit of a pull request carries a
+  # Signed-off-by trailer matching its author. Commits authored by GitHub Apps
+  # (Renovate, the release App) and merge commits are exempt; on pushes there
+  # is nothing to check, and the job succeeds so the gate passes.
+  dco:
+    name: DCO
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Signed-off-by on every commit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            email="$(git log -1 --format=%ae "$sha")"
+            case "$email" in *"[bot]@users.noreply.github.com") continue ;; esac
+            if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" | grep -qF "<$email>"; then
+              echo "::error::$(git log -1 --format='%h %s' "$sha"): no Signed-off-by for <$email>"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Sign off with 'git commit -s'; fix a branch with 'git rebase --signoff origin/main' then push --force-with-lease."
+            exit 1
+          fi
+
+  # Blocks a pull request that adds a dependency with a known vulnerability, a
+  # malware advisory or a license outside .github/dependency-review-config.yml.
+  # On pushes there is nothing to compare, and the job succeeds.
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false # the action reads the config file locally
+      - uses: actions/dependency-review-action@v5
+        if: github.event_name == 'pull_request'
+        with:
+          config-file: ./.github/dependency-review-config.yml
+
+  gate:
+    name: gate
+    if: always()
+    needs:
+      - dotnet-format
+      - dotnet-build
+      - react-lint
+      - react-typecheck
+      - react-test
+      - react-build
+      - react-e2e
+      - container-build
+      - container-scan
+      - dco
+      - dependency-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; . == "success")' > /dev/null

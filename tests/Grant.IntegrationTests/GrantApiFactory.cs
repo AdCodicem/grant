@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Respawn;
+using Serilog.Core;
 using Testcontainers.PostgreSql;
 
 namespace Grant.IntegrationTests;
@@ -27,6 +29,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     private string ConnectionString { get; set; } = "Host=localhost;Database=unavailable";
 
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>Changes a configuration value of the running host, as a platform would.</summary>
+    public void SetSetting(string key, string? value) => Services.GetRequiredService<IConfiguration>()[key] = value;
 
     public async ValueTask InitializeAsync()
     {
@@ -101,6 +106,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // Serilog reads its sinks from the container (ReadFrom.Services). One sink for every
+            // host of the run: Serilog's static logger may route one host's events to another's.
+            services.AddSingleton<ILogEventSink>(CapturedLogs.Shared);
             services.AddAuthentication(TestAuthenticationHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
             services.PostConfigure<AuthenticationOptions>(options =>

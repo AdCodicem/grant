@@ -36,7 +36,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls |
 | Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store |
 | Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account |
-| Modules to governed databases (planned): Inventory's connection check (M01), Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | PostgreSQL and SQL Server drivers, with Grant's privileged account on each server, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
+| Inventory's connection check to governed databases | Outbound, on an administrator's request | Npgsql and Microsoft.Data.SqlClient to the host, port and catalog registered; Grant's privileged account on the server, read from the secret the database names (configuration `ConnectionSecrets:<name>` until M10); TLS with certificate validation unless the secret trusts the server; no pooling, 10-second timeouts; only an outcome and the server's version reach the browser |
+| Modules to governed databases (planned): Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | The same drivers and privileged account, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
 | Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
 | Health probes | Inbound | `/alive` (liveness), `/health` (readiness), status text only |
 
@@ -53,6 +54,9 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
   (`Directory.Packages.props`, exact versions, NuGet audit at every severity);
   pnpm for the SPA (`src/web/pnpm-lock.yaml`); npm for the release tooling and
   the documentation site (`package-lock.json`). Base images are pinned by digest.
+- **Database drivers**: Npgsql (PostgreSQL License) for Grant's own store and
+  the governed PostgreSQL servers, Microsoft.Data.SqlClient (MIT) for the
+  governed SQL Server and Azure SQL servers.
 - **Licenses**: permissive only in what ships (MIT, Apache-2.0, BSD, ISC,
   PostgreSQL); `.github/dependency-review-config.yml` holds the allow list.
   Commercial or relicensed packages (MediatR 13+, AutoMapper 15+,

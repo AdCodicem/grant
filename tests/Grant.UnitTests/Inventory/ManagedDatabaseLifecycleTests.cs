@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Secrets;
 
 namespace Grant.UnitTests.Inventory;
 
@@ -19,7 +20,8 @@ public sealed class ManagedDatabaseLifecycleTests
             DatabaseHosting.AmazonRds,
             HostName.Create("sales.cluster.eu-west-1.rds.amazonaws.com"),
             PortNumber.Create(5433),
-            CatalogName.Create("sales_eu"));
+            CatalogName.Create("sales_eu"),
+            SecretName.Create("sales-eu"));
 
         database.Name.Should().Be(DatabaseName.Create("Sales (EU)"));
         database.Environment.Should().Be(EnvironmentName.Create("staging"));
@@ -27,6 +29,7 @@ public sealed class ManagedDatabaseLifecycleTests
         database.Host.Should().Be(HostName.Create("sales.cluster.eu-west-1.rds.amazonaws.com"));
         database.Port.Should().Be(PortNumber.Create(5433));
         database.Catalog.Should().Be(CatalogName.Create("sales_eu"));
+        database.ConnectionSecret.Should().Be(SecretName.Create("sales-eu"));
         database.Engine.Should().Be(DatabaseEngine.PostgreSql);
     }
 
@@ -35,7 +38,7 @@ public sealed class ManagedDatabaseLifecycleTests
     {
         var database = Sales();
 
-        var edit = () => database.Edit(database.Name, database.Environment, (DatabaseHosting)9, database.Host, database.Port, database.Catalog);
+        var edit = () => database.Edit(database.Name, database.Environment, (DatabaseHosting)9, database.Host, database.Port, database.Catalog, null);
 
         edit.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
     }
@@ -66,7 +69,7 @@ public sealed class ManagedDatabaseLifecycleTests
         var database = Sales();
         database.Retire(Now);
 
-        var edit = () => database.Edit(DatabaseName.Create("Other"), database.Environment, database.Hosting, database.Host, database.Port, database.Catalog);
+        var edit = () => database.Edit(DatabaseName.Create("Other"), database.Environment, database.Hosting, database.Host, database.Port, database.Catalog, null);
 
         edit.Should().Throw<InvalidOperationException>();
         database.Name.Should().Be(DatabaseName.Create("Sales"));
@@ -105,5 +108,6 @@ public sealed class ManagedDatabaseLifecycleTests
         HostName.Create("sales-db.internal.example"),
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
+        connectionSecret: null,
         DatabaseOwners.None);
 }

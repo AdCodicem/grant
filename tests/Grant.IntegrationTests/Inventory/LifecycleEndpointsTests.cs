@@ -19,6 +19,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         host = "sales.cluster.eu-west-1.rds.amazonaws.com",
         port = 5433,
         catalog = "sales_eu",
+        connectionSecret = "sales-eu",
     };
 
     public async ValueTask InitializeAsync()
@@ -47,6 +48,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         details.GetProperty("hosting").GetString().Should().Be("amazon-rds");
         details.GetProperty("port").GetInt32().Should().Be(5433);
         details.GetProperty("engine").GetString().Should().Be("postgresql");
+        details.GetProperty("connectionSecret").GetString().Should().Be("sales-eu");
     }
 
     [Fact]
@@ -58,7 +60,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
 
         var response = await client.PutAsJsonAsync(
             database,
-            new { name = "Sales", environment = "production", hosting = "self-managed", host = "sales-db.staging.example", port = 1433, catalog = "sales" },
+            new { name = "Sales", environment = "production", hosting = "self-managed", host = "sales-db.staging.example", port = 1433, catalog = "sales", connectionSecret = (string?)null },
             TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -72,7 +74,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
 
         var response = await client.PutAsJsonAsync(
             database,
-            new { name = "Sales", environment = "qa", hosting = "self-managed", host = "sales-db", port = 5432, catalog = "sales" },
+            new { name = "Sales", environment = "qa", hosting = "self-managed", host = "sales-db", port = 5432, catalog = "sales", connectionSecret = (string?)null },
             TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

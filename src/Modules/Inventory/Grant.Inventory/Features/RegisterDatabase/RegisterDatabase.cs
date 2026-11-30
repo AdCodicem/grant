@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -15,6 +16,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, when known.</param>
 /// <param name="Owners">Who answers for it; may be none yet, but then it cannot be requested.</param>
 public sealed record RegisterDatabase(
     DatabaseName Name,
@@ -24,6 +26,7 @@ public sealed record RegisterDatabase(
     HostName Host,
     PortNumber Port,
     CatalogName Catalog,
+    SecretName? ConnectionSecret,
     DatabaseOwners Owners) : ICommand<RegisterDatabaseOutcome>;
 
 /// <summary>The database was registered.</summary>
@@ -67,6 +70,7 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
             command.Host,
             command.Port,
             command.Catalog,
+            command.ConnectionSecret,
             command.Owners);
         db.Databases.Add(database);
 

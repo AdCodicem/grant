@@ -1,5 +1,6 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +18,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, or <see langword="null"/>.</param>
 /// <param name="Owners">Who answers for it (empty lists for none yet).</param>
 public sealed record RegisterDatabaseRequest(
     DatabaseName Name,
@@ -26,6 +28,7 @@ public sealed record RegisterDatabaseRequest(
     HostName Host,
     PortNumber Port,
     CatalogName Catalog,
+    SecretName? ConnectionSecret,
     OwnersPayload Owners);
 
 /// <summary>The answer to a successful registration.</summary>
@@ -51,7 +54,7 @@ internal static class RegisterDatabaseEndpoint
         }
 
         var outcome = await sender.Send(
-            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, owners),
+            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, request.ConnectionSecret, owners),
             cancellationToken);
 
         return outcome switch

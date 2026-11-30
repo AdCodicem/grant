@@ -23,6 +23,7 @@ public sealed class ManagedDatabaseTests
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(1433),
             CatalogName.Create("sales"),
+            connectionSecret: null,
             DatabaseOwners.Create([UserId.Create("carol")], []));
 
         database.Id.Should().Be(id);
@@ -55,6 +56,7 @@ public sealed class ManagedDatabaseTests
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
+            connectionSecret: null,
             DatabaseOwners.None);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("engine");
@@ -72,6 +74,7 @@ public sealed class ManagedDatabaseTests
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
+            connectionSecret: null,
             DatabaseOwners.None);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
@@ -96,5 +99,6 @@ public sealed class ManagedDatabaseTests
         HostName.Create("sales-db.internal.example"),
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
+        connectionSecret: null,
         DatabaseOwners.None);
 }

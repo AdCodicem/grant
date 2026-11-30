@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Identity;
+using Grant.SharedKernel.Secrets;
 
 namespace Grant.Inventory.Domain;
 
@@ -20,6 +21,7 @@ public sealed class ManagedDatabase : IAuditable
         HostName host,
         PortNumber port,
         CatalogName catalog,
+        SecretName? connectionSecret,
         DatabaseOwners owners)
     {
         Id = id;
@@ -30,6 +32,7 @@ public sealed class ManagedDatabase : IAuditable
         Host = host;
         Port = port;
         Catalog = catalog;
+        ConnectionSecret = connectionSecret;
         OwnerUsers = owners.Users;
         OwnerGroups = owners.Groups;
     }
@@ -62,6 +65,12 @@ public sealed class ManagedDatabase : IAuditable
 
     /// <summary>The database's name on its server.</summary>
     public CatalogName Catalog { get; private set; }
+
+    /// <summary>
+    /// The name of the secret that holds Grant's privileged credential for the server, never the
+    /// credential itself; <see langword="null"/> until an administrator sets it.
+    /// </summary>
+    public SecretName? ConnectionSecret { get; private set; }
 
     /// <summary>The users who own the database, as stored.</summary>
     public IReadOnlyList<UserId> OwnerUsers { get; private set; } = [];
@@ -100,6 +109,7 @@ public sealed class ManagedDatabase : IAuditable
         HostName host,
         PortNumber port,
         CatalogName catalog,
+        SecretName? connectionSecret,
         DatabaseOwners owners)
     {
         if (!Enum.IsDefined(engine))
@@ -107,12 +117,19 @@ public sealed class ManagedDatabase : IAuditable
             throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown database engine.");
         }
 
-        return new ManagedDatabase(id, name, engine, environment, Validated(hosting), host, port, catalog, owners);
+        return new ManagedDatabase(id, name, engine, environment, Validated(hosting), host, port, catalog, connectionSecret, owners);
     }
 
     /// <summary>Changes the database's attributes, all but its engine.</summary>
     /// <exception cref="InvalidOperationException">The database is retired.</exception>
-    public void Edit(DatabaseName name, EnvironmentName environment, DatabaseHosting hosting, HostName host, PortNumber port, CatalogName catalog)
+    public void Edit(
+        DatabaseName name,
+        EnvironmentName environment,
+        DatabaseHosting hosting,
+        HostName host,
+        PortNumber port,
+        CatalogName catalog,
+        SecretName? connectionSecret)
     {
         EnsureGoverned();
         Name = name;
@@ -121,6 +138,7 @@ public sealed class ManagedDatabase : IAuditable
         Host = host;
         Port = port;
         Catalog = catalog;
+        ConnectionSecret = connectionSecret;
     }
 
     /// <summary>Replaces the database's owners.</summary>

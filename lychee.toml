@@ -5,13 +5,14 @@
 # links once a week, so that a site down never blocks a merge.
 
 # Anchors count: an ADR that cites "landscape, Gaps" must land on that heading.
-include_fragments = true
+include_fragments = "full"
 
+# Regular expressions on the paths of the documents.
 exclude_path = [
   # Built and checked by Docusaurus.
-  "docs/website",
+  '(^|/)docs/website/',
   # Placeholders by design (000X-title.md).
-  "docs/adr/adr-template.md",
+  'docs/adr/adr-template\.md$',
 ]
 
 exclude = [

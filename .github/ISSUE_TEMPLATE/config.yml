@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/AdCodicem/grant/discussions
+    about: Ask and discuss in GitHub Discussions, where the roadmap's open questions live too.
+  - name: Security vulnerability
+    url: https://github.com/AdCodicem/grant/security/advisories/new
+    about: Report it privately; never in a public issue.

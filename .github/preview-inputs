@@ -1,0 +1,9 @@
+# What ships in the image or the migrations bundles: a change to any of these
+# makes a new preview worth publishing (preview-gate.sh).
+src/
+Dockerfile
+.dockerignore
+Directory.Build.props
+Directory.Packages.props
+global.json
+nuget.config

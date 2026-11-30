@@ -51,6 +51,20 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     }
 
     [Fact]
+    public async Task CheckConnection_should_reach_sql_server_by_a_name_with_several_addresses()
+    {
+        using var client = api.CreateClient(Admin, AdminRole);
+        var database = await InventoryApi.RegisterAsync(
+            client,
+            Payload("sqlserver", "localhost", targets.SqlServerPort, TargetDatabases.SqlServerCatalog, "mssql-localhost"));
+        Secret("mssql-localhost", TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
+
+        var result = await CheckAsync(client, database);
+
+        result.GetProperty("outcome").GetString().Should().Be("succeeded");
+    }
+
+    [Fact]
     public async Task CheckConnection_should_report_a_refused_credential_on_postgresql()
     {
         using var client = api.CreateClient(Admin, AdminRole);

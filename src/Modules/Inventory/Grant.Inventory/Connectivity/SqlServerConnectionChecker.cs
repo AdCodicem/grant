@@ -39,6 +39,9 @@ public sealed partial class SqlServerConnectionChecker(ILogger<SqlServerConnecti
             ConnectTimeout = ConnectionCheckLimits.TimeoutSeconds,
             CommandTimeout = ConnectionCheckLimits.TimeoutSeconds,
             ConnectRetryCount = 0,
+            // Tries every address the host resolves to in parallel: without it, a name with an
+            // IPv6 and an IPv4 address (localhost) waits out the timeout on the first one.
+            MultiSubnetFailover = true,
             // A check opens one connection: no pool keeps the credential alive afterwards.
             Pooling = false,
             ApplicationName = "Grant connection check",

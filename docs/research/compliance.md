@@ -53,6 +53,9 @@ database accounts are part of **AR** (the Credentials module would issue them).
   retention period: the company sets them in its policy and the auditor holds
   it to them ([Barr Advisory][barr], [ISMS.online 8.15][isms-8-15],
   [GDPR Art. 32][gdpr-32]). PCI DSS is the one that fixes numbers.
+- The milestone's review ([M00 review](../reviews/M00.md)) corrected the
+  conclusions on time-bound grants, log protection and the CNIL
+  recommendation; the tables are unchanged.
 - "Evidence an auditor expects" is practice, not text: it comes from the
   practitioner sources cited, and for ISO and GDPR it is an **Assumption**
   drawn from the controls' wording.
@@ -381,11 +384,16 @@ QG 11, MK 4, BG 4, SCR 3, SP 2.
 
 ### What every framework requires
 
-- **Access requests with approval by someone else, time-bound grants and
-  revocation (AR), and an append-only record of them (AT).** This is what
+- **Access requests with approval by someone else, removal of access once it
+  is no longer needed (AR), and a record of them (AT).** This is what
   auditors sample in SOC 2 CC6.2 and CC6.3, ISO A.5.18 and A.8.2, PCI DSS 7.2
   and 8.2, GDPR Art. 25(2), DORA RTS Art. 21 and the ACPR notice. It is the
-  evidence Grant should produce first.
+  evidence Grant should produce first. A time-bound grant is one way to
+  remove access: DORA RTS Art. 21(1)(e)(ii) requires it for privileged and
+  emergency access, ISO 27002 recommends expiry, and PCI DSS time-limits
+  shared, system and vendor accounts (8.2.2, 8.2.7, 8.6.1). The record must be
+  protected from alteration under ISO A.8.15, PCI DSS 10.3 and DORA RTS
+  Art. 12; the SOC 2 and GDPR rows ask for the record, not for its protection.
 - **Attributable, per-person access.** Every text forbids or limits shared
   accounts (PCI 8.2.1, ISO A.8.2, DORA Art. 21(1)(c), ANSSI R30, ACPR notice).
   Short-lived per-person database accounts meet that and make the engine's own
@@ -399,7 +407,10 @@ QG 11, MK 4, BG 4, SCR 3, SP 2.
   and 7.2.6, DORA Art. 12, HIPAA 164.312(b) and the ACPR's monitoring of mass
   reads and privilege elevation ask for what was done, not only who was let in.
   SOC 2 does not name it. Under ANSSI, a gateway has to sit in the
-  administration zone, which constrains how Grant is deployed.
+  administration zone, which constrains how Grant is deployed. The CNIL
+  recommends logging access to personal data to any controller in France
+  ([CNIL][cnil-log]): guidance, not a requirement, but it reaches unregulated
+  French companies too.
 - **Fixed numbers**: six-monthly reviews (PCI 7.2.4, DORA for critical
   systems), 90-day inactivity (PCI 8.2.6), 12-month retention (PCI 10.5.1),
   six-year documentation (HIPAA). Grant's reviews and retention must be

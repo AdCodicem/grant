@@ -15,6 +15,7 @@ workflows:
         - 'docker/build-push-action@v7.4.0'
         - 'docker/setup-buildx-action@v4.4.1'
         - 'github/codeql-action@v4.39.5'
+        - 'lycheeverse/lychee-action@v2.9.0'
         - 'pnpm/action-setup@v6.1.1'
     '.github/workflows/codeql.yml':
         - 'actions/checkout@v7.0.1'
@@ -35,6 +36,9 @@ workflows:
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/upload-pages-artifact@v5.0.0'
+    '.github/workflows/links.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'lycheeverse/lychee-action@v2.9.0'
     '.github/workflows/lint.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -189,6 +193,11 @@ dependencies:
         commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
         owner_id: 9919
         repo_id: 259445878
+    'lycheeverse/lychee-action@v2.9.0':
+        ref: 'v2.9.0'
+        commit: 'sha1-e7477775783ea5526144ba13e8db5eec57747ce8'
+        owner_id: 74027027
+        repo_id: 320929718
     'ossf/scorecard-action@v2.6.0':
         ref: 'v2.6.0'
         commit: 'sha1-23f22cd43608bae7a1f1fa2603d7314dee9538a5'

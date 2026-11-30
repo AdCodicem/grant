@@ -357,6 +357,28 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Relative links and anchors of the Markdown documents the site does not build
+  # (lychee.toml). Offline: external links are links.yml's, once a week.
+  docs-links:
+    name: docs links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check relative links and anchors
+        # The action pins the lychee release it runs: Renovate's update of the action updates both.
+        uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          args: >-
+            --config lychee.toml --offline --no-progress
+            './*.md' 'docs/*.md' 'docs/adr/*.md' 'docs/milestones/*.md' 'docs/research/*.md' 'docs/reviews/*.md'
+          fail: true
+          jobSummary: true
+
   # --- Contributions ------------------------------------------------------------
 
   # Developer Certificate of Origin: every commit of a pull request carries a
@@ -428,6 +450,7 @@ jobs:
       - container-build
       - container-scan
       - docs-build
+      - docs-links
       - dco
       - dependency-review
     runs-on: ubuntu-latest

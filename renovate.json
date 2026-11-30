@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>AdCodicem/renovate-config",
+    "github>AdCodicem/renovate-config:groups-ecosystem"
+  ],
+  "customManagers": [
+    {
+      "description": "Container images that the Aspire AppHost starts with AddContainer(name, image, tag).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^src/Grant\\.AppHost/.+\\.cs$/"],
+      "matchStrings": [
+        "AddContainer\\(\"[^\"]+\",\\s*\"(?<depName>[^\"]+)\",\\s*\"(?<currentValue>[^\"]+)\"\\)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "NuGet packages, the .NET SDK in global.json and the local tools are build tooling: build(deps), which releases nothing. Grant ships an image, not packages, so no NuGet package takes fix(deps).",
+      "matchManagers": ["nuget"],
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "A new major of the .NET SDK goes with a framework upgrade: never merged unattended.",
+      "matchManagers": ["nuget"],
+      "matchDepTypes": ["dotnet-sdk"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Microsoft.Testing.Platform and its extensions must stay on one release line (MTP 2.4+ constrains extensions to the platform's major).",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["/^Microsoft\\.Testing\\./"],
+      "groupName": "Microsoft.Testing.Platform"
+    },
+    {
+      "description": "Every Aspire.* package shares one version.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["/^Aspire\\./"],
+      "groupName": "Aspire"
+    },
+    {
+      "description": "The two TypeScript compilers (6.0 for tools, 7 native for tsc) move together.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript", "@typescript/native", "@typescript/typescript6"],
+      "groupName": "TypeScript"
+    },
+    {
+      "description": "The SPA's dependencies end up in the image: fix(deps), which releases a patch. Its devDependencies stay build(deps).",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["src/web/package.json"],
+      "matchDepTypes": ["dependencies"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Base images of the Dockerfile ship in the image: fix(deps), one pull request each, so a security fix in a base image releases a patch.",
+      "matchManagers": ["dockerfile"],
+      "semanticCommitType": "fix",
+      "groupName": null
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+import type {
+  ConnectionCheckOutcome,
+  DatabaseEngine,
+  DatabaseHosting,
+  EnvironmentKind,
+} from "../api/inventory";
+
+export const engineLabels: Record<DatabaseEngine, string> = {
+  postgresql: "PostgreSQL",
+  sqlserver: "SQL Server",
+};
+
+export const hostingLabels: Record<DatabaseHosting, string> = {
+  "self-managed": "Self-managed",
+  "amazon-rds": "Amazon RDS",
+  azure: "Azure",
+  "cloud-sql": "Cloud SQL",
+};
+
+export const kindLabels: Record<EnvironmentKind, string> = {
+  production: "Production",
+  "non-production": "Non-production",
+};
+
+export const defaultPorts: Record<DatabaseEngine, number> = {
+  postgresql: 5432,
+  sqlserver: 1433,
+};
+
+export const outcomeLabels: Record<
+  ConnectionCheckOutcome,
+  { color: string; text: string }
+> = {
+  succeeded: {
+    color: "green",
+    text: "Grant reached the server, signed in and found a supported engine.",
+  },
+  "secret-not-configured": {
+    color: "yellow",
+    text: "The database names no secret: set one, then check again.",
+  },
+  "secret-missing": {
+    color: "orange",
+    text: "Grant's configuration holds no credential under this secret name.",
+  },
+  unreachable: {
+    color: "red",
+    text: "No server answered at this host and port in time, or TLS failed.",
+  },
+  "authentication-failed": {
+    color: "red",
+    text: "The server refused Grant's credential.",
+  },
+  "catalog-unavailable": {
+    color: "red",
+    text: "The catalog does not exist, or Grant's account may not open it.",
+  },
+  "unsupported-server": {
+    color: "orange",
+    text: "The server runs another engine, or a version Grant does not support.",
+  },
+  failed: { color: "red", text: "The check failed; Grant's logs say more." },
+};
+
+/** Select options from a label map. */
+export function options<T extends string>(
+  labels: Record<T, string>,
+): { value: T; label: string }[] {
+  return (Object.entries(labels) as [T, string][]).map(([value, label]) => ({
+    value,
+    label,
+  }));
+}

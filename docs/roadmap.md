@@ -23,7 +23,7 @@ Indicative size: **S** ≈ one session, **M** ≈ two or three, **L** ≈ a hand
 | # | Milestone | Size | Depends on | State |
 |---|-----------|------|------------|-------|
 | M00 | Market study | M | — | done |
-| M01 | Database inventory | M | M00 | to do |
+| M01 | Database inventory | M | M00 | in progress |
 | M02 | Access requests and approvals | L | M01 | to do |
 | M03 | Audit trail | M | M02 | to do |
 | M04 | Short-lived database accounts | L | M02, M03 | to do |

@@ -1,0 +1,196 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Loader,
+  Modal,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+
+import { ApiError, errorMessage } from "../api/client";
+import {
+  getDatabase,
+  retireDatabase,
+  type DatabaseDetails,
+} from "../api/inventory";
+import { ConnectionCheck } from "../inventory/ConnectionCheck";
+import { KindBadge } from "../inventory/KindBadge";
+import { engineLabels, hostingLabels } from "../inventory/labels";
+import { OwnersEditor } from "../inventory/OwnersEditor";
+import { useSession } from "../session/useSession";
+
+/** One database: its attributes, owners and, for administrators, what they can do with it. */
+export function DatabasePage() {
+  const { id = "" } = useParams();
+  const database = useQuery({
+    queryKey: ["database", id],
+    queryFn: () => getDatabase(id),
+  });
+
+  if (database.isPending) {
+    return <Loader aria-label="Loading the database" />;
+  }
+  if (database.isError) {
+    const notFound =
+      database.error instanceof ApiError && database.error.status === 404;
+    return (
+      <Alert
+        color={notFound ? "yellow" : "red"}
+        title={notFound ? "No such database" : "The database could not be read"}
+      >
+        {notFound
+          ? "It does not exist, or it is not one you could request."
+          : errorMessage(database.error)}
+      </Alert>
+    );
+  }
+  return <DatabaseView database={database.data} />;
+}
+
+function DatabaseView({ database }: { database: DatabaseDetails }) {
+  const { isInventoryAdministrator } = useSession();
+  const retired = database.retiredAt !== null;
+  const canChange = isInventoryAdministrator && !retired;
+
+  return (
+    <Stack gap="md" maw={960}>
+      <Group justify="space-between" align="start">
+        <Stack gap={4}>
+          <Group gap="xs">
+            <Title order={1}>{database.name}</Title>
+            {retired && (
+              <Badge color="gray" size="lg">
+                Retired
+              </Badge>
+            )}
+          </Group>
+          <Group gap="xs">
+            <Text c="dimmed">
+              {engineLabels[database.engine]} · {database.environment}
+            </Text>
+            <KindBadge kind={database.environmentKind} />
+          </Group>
+        </Stack>
+        {canChange && (
+          <Group>
+            <Button
+              variant="default"
+              component={Link}
+              to={`/databases/${database.id}/edit`}
+            >
+              Edit
+            </Button>
+            <RetireButton database={database} />
+          </Group>
+        )}
+      </Group>
+
+      {retired && (
+        <Alert color="gray" title="Retired">
+          Retired on {formatInstant(database.retiredAt)}. It accepts no change
+          and no new request; its history stays for the audit trail.
+        </Alert>
+      )}
+
+      <Card withBorder>
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          <Field label="Host">{database.host}</Field>
+          <Field label="Port">{database.port}</Field>
+          <Field label="Catalog">{database.catalog}</Field>
+          <Field label="Hosting">{hostingLabels[database.hosting]}</Field>
+          <Field label="Connection secret">
+            {database.connectionSecret ?? <Text c="orange">None</Text>}
+          </Field>
+          <Field label="Registered">
+            {formatInstant(database.createdAt)} by {database.createdBy}
+          </Field>
+          <Field label="Last changed">
+            {formatInstant(database.modifiedAt)} by {database.modifiedBy}
+          </Field>
+        </SimpleGrid>
+      </Card>
+
+      <OwnersEditor database={database} editable={canChange} />
+
+      {canChange && <ConnectionCheck databaseId={database.id} />}
+    </Stack>
+  );
+}
+
+function RetireButton({ database }: { database: DatabaseDetails }) {
+  const [opened, { open, close }] = useDisclosure(false);
+  const queryClient = useQueryClient();
+  const retire = useMutation({
+    mutationFn: () => retireDatabase(database.id),
+    onSuccess: async () => {
+      close();
+      await queryClient.invalidateQueries({ queryKey: ["databases"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["database", database.id],
+      });
+      notifications.show({
+        color: "green",
+        message: `${database.name} is retired.`,
+      });
+    },
+  });
+
+  return (
+    <>
+      <Button color="red" variant="light" onClick={open}>
+        Retire
+      </Button>
+      <Modal opened={opened} onClose={close} title={`Retire ${database.name}?`}>
+        <Stack>
+          <Text>
+            A retired database is never deleted: it stays listed apart, accepts
+            no change and no new request. Its endpoint can be registered again
+            afterwards.
+          </Text>
+          {retire.isError && (
+            <Alert color="red">{errorMessage(retire.error)}</Alert>
+          )}
+          <Group justify="end">
+            <Button variant="default" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              color="red"
+              loading={retire.isPending}
+              onClick={() => {
+                retire.mutate();
+              }}
+            >
+              Retire
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+      <Text component="div">{children}</Text>
+    </div>
+  );
+}
+
+function formatInstant(instant: string | null): string {
+  return instant === null ? "" : new Date(instant).toLocaleString();
+}

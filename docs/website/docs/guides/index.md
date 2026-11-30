@@ -25,3 +25,21 @@ no copy.
 
 Deploy by digest, and verify the image first
 ([Verifying a release](https://github.com/AdCodicem/grant/blob/main/SECURITY.md#verifying-a-release)).
+
+## Register a database
+
+As an inventory administrator (the `grant-inventory-admin` role):
+
+1. Under **Environments**, define the environment the database belongs to and
+   its kind, production or non-production, if it is not there yet.
+2. Under **Databases**, choose **Register a database**: its name, engine,
+   environment, hosting, host, port and catalog, the name of the secret that
+   holds Grant's credential for its server, and its owners (users by their
+   OpenID Connect subject, or groups). A database without an owner cannot be
+   requested.
+3. Set the secret's values in Grant's configuration
+   (`ConnectionSecrets__<name>__Username` and `__Password`), then open the
+   database and choose **Check the connection**.
+
+A database is never deleted: **Retire** keeps it, listed apart, with its
+history.

@@ -1,5 +1,6 @@
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Identity;
 
 namespace Grant.Inventory.Domain;
 
@@ -14,7 +15,8 @@ public sealed class ManagedDatabase : IAuditable
         DatabaseHosting hosting,
         HostName host,
         PortNumber port,
-        CatalogName catalog)
+        CatalogName catalog,
+        DatabaseOwners owners)
     {
         Id = id;
         Name = name;
@@ -24,6 +26,13 @@ public sealed class ManagedDatabase : IAuditable
         Host = host;
         Port = port;
         Catalog = catalog;
+        OwnerUsers = owners.Users;
+        OwnerGroups = owners.Groups;
+    }
+
+    // For EF Core: it sets the owners' columns itself.
+    private ManagedDatabase()
+    {
     }
 
     /// <summary>The database's identifier.</summary>
@@ -50,6 +59,15 @@ public sealed class ManagedDatabase : IAuditable
     /// <summary>The database's name on its server.</summary>
     public CatalogName Catalog { get; private set; }
 
+    /// <summary>The users who own the database, as stored.</summary>
+    public IReadOnlyList<UserId> OwnerUsers { get; private set; } = [];
+
+    /// <summary>The groups who own the database, as stored.</summary>
+    public IReadOnlyList<GroupName> OwnerGroups { get; private set; } = [];
+
+    /// <summary>The database's owners.</summary>
+    public DatabaseOwners Owners => DatabaseOwners.Create(OwnerUsers, OwnerGroups);
+
     /// <inheritdoc />
     public UserId CreatedBy { get; private set; }
 
@@ -71,7 +89,8 @@ public sealed class ManagedDatabase : IAuditable
         DatabaseHosting hosting,
         HostName host,
         PortNumber port,
-        CatalogName catalog)
+        CatalogName catalog,
+        DatabaseOwners owners)
     {
         if (!Enum.IsDefined(engine))
         {
@@ -83,6 +102,13 @@ public sealed class ManagedDatabase : IAuditable
             throw new ArgumentOutOfRangeException(nameof(hosting), hosting, "Unknown database hosting.");
         }
 
-        return new ManagedDatabase(id, name, engine, environment, hosting, host, port, catalog);
+        return new ManagedDatabase(id, name, engine, environment, hosting, host, port, catalog, owners);
+    }
+
+    /// <summary>Replaces the database's owners.</summary>
+    public void ChangeOwners(DatabaseOwners owners)
+    {
+        OwnerUsers = owners.Users;
+        OwnerGroups = owners.Groups;
     }
 }

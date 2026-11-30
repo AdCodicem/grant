@@ -15,6 +15,7 @@ that may change the schema, then start the image with:
 | `Authentication__Oidc__Authority` | Your OpenID Connect provider's issuer URL |
 | `Authentication__Oidc__ClientId` | The client registered for Grant |
 | `Authentication__Oidc__ClientSecret` | Its secret, from your platform's secret store |
+| `Authentication__Oidc__GroupsClaim` | The ID token claim that lists the user's groups (default `groups`) |
 
 Deploy by digest, and verify the image first
 ([Verifying a release](https://github.com/AdCodicem/grant/blob/main/SECURITY.md#verifying-a-release)).

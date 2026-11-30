@@ -1,5 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
+using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Identity;
 
 namespace Grant.UnitTests.Inventory;
 
@@ -20,12 +22,25 @@ public sealed class ManagedDatabaseTests
             DatabaseHosting.SelfManaged,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(1433),
-            CatalogName.Create("sales"));
+            CatalogName.Create("sales"),
+            DatabaseOwners.Create([UserId.Create("carol")], []));
 
         database.Id.Should().Be(id);
         database.Engine.Should().Be(DatabaseEngine.SqlServer);
         database.Hosting.Should().Be(DatabaseHosting.SelfManaged);
         database.Port.Should().Be(PortNumber.Create(1433));
+        database.Owners.Users.Should().Equal(UserId.Create("carol"));
+    }
+
+    [Fact]
+    public void ChangeOwners_should_replace_the_owners()
+    {
+        var database = Sales();
+        var owners = DatabaseOwners.Create([UserId.Create("dave")], [GroupName.Create("sales-dba")]);
+
+        database.ChangeOwners(owners);
+
+        database.Owners.Should().Be(owners);
     }
 
     [Fact]
@@ -39,7 +54,8 @@ public sealed class ManagedDatabaseTests
             DatabaseHosting.SelfManaged,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
-            CatalogName.Create("sales"));
+            CatalogName.Create("sales"),
+            DatabaseOwners.None);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("engine");
     }
@@ -55,7 +71,8 @@ public sealed class ManagedDatabaseTests
             (DatabaseHosting)42,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
-            CatalogName.Create("sales"));
+            CatalogName.Create("sales"),
+            DatabaseOwners.None);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
     }
@@ -69,4 +86,15 @@ public sealed class ManagedDatabaseTests
         first.Value.Version.Should().Be(7);
         first.Should().BeLessThan(second);
     }
+
+    private static ManagedDatabase Sales() => ManagedDatabase.Register(
+        DatabaseId.New(Now),
+        DatabaseName.Create("Sales"),
+        DatabaseEngine.PostgreSql,
+        EnvironmentName.Create("production"),
+        DatabaseHosting.SelfManaged,
+        HostName.Create("sales-db.internal.example"),
+        PortNumber.Create(5432),
+        CatalogName.Create("sales"),
+        DatabaseOwners.None);
 }

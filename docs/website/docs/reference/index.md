@@ -19,6 +19,7 @@ an interactive reference at `/scalar`.
 | `POST` | `/api/inventory/databases` | `grant-inventory-admin` role | Registers a database in a defined environment |
 | `GET` | `/api/inventory/databases` | signed in | Lists databases, by name; `?environment=` and `?kind=` filter |
 | `GET` | `/api/inventory/databases/{id}` | signed in | Reads one database |
+| `PUT` | `/api/inventory/databases/{id}/owners` | `grant-inventory-admin` role | Replaces a database's owners |
 
 Enumerations travel as lowercase names:
 
@@ -33,13 +34,19 @@ approval rules and policies key on. A database belongs to a defined
 environment and takes its kind from it: reclassifying an environment
 reclassifies its databases.
 
+A database's owners are users, by their OpenID Connect subject (`sub`), and
+groups, as the identity provider's groups claim names them:
+`"owners": { "users": ["8b5e3d6a-..."], "groups": ["sales-dba"] }`. Registration
+sets them (empty lists for none yet); at most 50 of each. Owners approve
+requests for the database; a database without an owner cannot be requested.
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |
 | --- | --- | --- |
 | `GET` | `/bff/login?returnUrl=/` | Signs in with the OpenID Connect provider |
 | `POST` | `/bff/logout` | Ends the session (needs `X-CSRF: 1`) |
-| `GET` | `/bff/user` | The signed-in user, or `401` |
+| `GET` | `/bff/user` | The signed-in user (subject, name, roles, groups), or `401` |
 
 ## Health
 

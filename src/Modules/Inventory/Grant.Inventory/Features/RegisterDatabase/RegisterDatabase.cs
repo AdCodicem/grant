@@ -15,6 +15,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="Owners">Who answers for it; may be none yet, but then it cannot be requested.</param>
 public sealed record RegisterDatabase(
     DatabaseName Name,
     DatabaseEngine Engine,
@@ -22,7 +23,8 @@ public sealed record RegisterDatabase(
     DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
-    CatalogName Catalog) : ICommand<RegisterDatabaseOutcome>;
+    CatalogName Catalog,
+    DatabaseOwners Owners) : ICommand<RegisterDatabaseOutcome>;
 
 /// <summary>The database was registered.</summary>
 /// <param name="Id">Its new identifier.</param>
@@ -64,7 +66,8 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
             command.Hosting,
             command.Host,
             command.Port,
-            command.Catalog);
+            command.Catalog,
+            command.Owners);
         db.Databases.Add(database);
 
         try

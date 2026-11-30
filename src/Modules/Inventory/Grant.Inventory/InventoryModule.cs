@@ -1,3 +1,4 @@
+using Grant.Inventory.Features.ChangeOwners;
 using Grant.Inventory.Features.DefineEnvironment;
 using Grant.Inventory.Features.GetDatabase;
 using Grant.Inventory.Features.ListDatabases;
@@ -57,6 +58,7 @@ public static class InventoryModule
         group.MapRegisterDatabase();
         group.MapGetDatabase();
         group.MapListDatabases();
+        group.MapChangeOwners();
         group.MapDefineEnvironment();
         group.MapListEnvironments();
         return api;

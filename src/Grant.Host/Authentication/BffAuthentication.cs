@@ -99,11 +99,12 @@ internal static class BffAuthentication
             .AddEndpointFilter<CsrfHeaderFilter>()
             .WithSummary("Ends the session here and at the provider.");
 
-        bff.MapGet("/user", (HttpContext context) => context.User.Identity?.IsAuthenticated == true
+        bff.MapGet("/user", (HttpContext context, IOptions<OidcSettings> settings) => context.User.Identity?.IsAuthenticated == true
                 ? Results.Ok(new SessionUser(
                     context.User.FindFirst(BffClaims.Subject)?.Value ?? string.Empty,
                     context.User.Identity.Name,
-                    [.. context.User.FindAll(BffClaims.Roles).Select(claim => claim.Value)]))
+                    [.. context.User.FindAll(BffClaims.Roles).Select(claim => claim.Value)],
+                    [.. context.User.FindAll(settings.Value.GroupsClaim).Select(claim => claim.Value)]))
                 : Results.Unauthorized())
             .AllowAnonymous()
             .WithSummary("The signed-in user, or 401.");
@@ -123,4 +124,5 @@ internal static class BffAuthentication
 /// <param name="Subject">The OIDC subject.</param>
 /// <param name="Name">The display name, when the provider gives one.</param>
 /// <param name="Roles">The user's roles.</param>
-internal sealed record SessionUser(string Subject, string? Name, IReadOnlyList<string> Roles);
+/// <param name="Groups">The user's groups, from the configured groups claim.</param>
+internal sealed record SessionUser(string Subject, string? Name, IReadOnlyList<string> Roles, IReadOnlyList<string> Groups);

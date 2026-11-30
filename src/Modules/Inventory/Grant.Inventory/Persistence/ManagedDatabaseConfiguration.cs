@@ -27,8 +27,13 @@ internal sealed class ManagedDatabaseConfiguration : IEntityTypeConfiguration<Ma
         builder.PrimitiveCollection(database => database.OwnerUsers).IsRequired();
         builder.PrimitiveCollection(database => database.OwnerGroups).IsRequired();
 
-        // One server endpoint and catalog is one database, whatever its display name.
-        builder.HasIndex(database => new { database.Host, database.Port, database.Catalog }).IsUnique();
+        builder.Ignore(database => database.IsRetired);
+
+        // One server endpoint and catalog is one governed database, whatever its display name;
+        // a retired one no longer holds it, so the same database can be registered again.
+        builder.HasIndex(database => new { database.Host, database.Port, database.Catalog })
+            .IsUnique()
+            .HasFilter("\"RetiredAt\" IS NULL");
         builder.HasIndex(database => database.Environment);
 
         // PostgreSQL's system column: optimistic concurrency without a column of our own.

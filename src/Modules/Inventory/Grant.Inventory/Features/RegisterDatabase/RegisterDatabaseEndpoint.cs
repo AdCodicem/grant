@@ -59,13 +59,7 @@ internal static class RegisterDatabaseEndpoint
             DatabaseRegistered registered => TypedResults.Created(
                 InventoryRoutes.Database(registered.Id),
                 new RegisterDatabaseResponse(registered.Id)),
-            DatabaseAlreadyRegistered already => TypedResults.Conflict(new ProblemDetails
-            {
-                Title = "Database already registered",
-                Detail = "A database with the same host, port and catalog is already in the inventory.",
-                Status = StatusCodes.Status409Conflict,
-                Extensions = { ["existing"] = InventoryRoutes.Database(already.ExistingId) },
-            }),
+            DatabaseAlreadyRegistered already => InventoryProblems.AlreadyRegistered(already.ExistingId),
             EnvironmentNotDefined notDefined => InventoryProblems.EnvironmentNotDefined(notDefined.Environment),
             null => throw new InvalidOperationException("Registering a database returned no outcome."),
         };

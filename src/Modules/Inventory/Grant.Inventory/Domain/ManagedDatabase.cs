@@ -4,7 +4,11 @@ using Grant.SharedKernel.Identity;
 
 namespace Grant.Inventory.Domain;
 
-/// <summary>A database whose access Grant governs.</summary>
+/// <summary>
+/// A database whose access Grant governs. It is edited or retired, never deleted: a retired
+/// database accepts no change and no new request, and its history stays for the audit trail.
+/// Its engine never changes: another engine is another database.
+/// </summary>
 public sealed class ManagedDatabase : IAuditable
 {
     private ManagedDatabase(
@@ -68,6 +72,12 @@ public sealed class ManagedDatabase : IAuditable
     /// <summary>The database's owners.</summary>
     public DatabaseOwners Owners => DatabaseOwners.Create(OwnerUsers, OwnerGroups);
 
+    /// <summary>When the database was retired, or <see langword="null"/> while it is governed.</summary>
+    public DateTimeOffset? RetiredAt { get; private set; }
+
+    /// <summary>Whether the database is retired.</summary>
+    public bool IsRetired => RetiredAt is not null;
+
     /// <inheritdoc />
     public UserId CreatedBy { get; private set; }
 
@@ -97,18 +107,47 @@ public sealed class ManagedDatabase : IAuditable
             throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown database engine.");
         }
 
-        if (!Enum.IsDefined(hosting))
-        {
-            throw new ArgumentOutOfRangeException(nameof(hosting), hosting, "Unknown database hosting.");
-        }
+        return new ManagedDatabase(id, name, engine, environment, Validated(hosting), host, port, catalog, owners);
+    }
 
-        return new ManagedDatabase(id, name, engine, environment, hosting, host, port, catalog, owners);
+    /// <summary>Changes the database's attributes, all but its engine.</summary>
+    /// <exception cref="InvalidOperationException">The database is retired.</exception>
+    public void Edit(DatabaseName name, EnvironmentName environment, DatabaseHosting hosting, HostName host, PortNumber port, CatalogName catalog)
+    {
+        EnsureGoverned();
+        Name = name;
+        Environment = environment;
+        Hosting = Validated(hosting);
+        Host = host;
+        Port = port;
+        Catalog = catalog;
     }
 
     /// <summary>Replaces the database's owners.</summary>
+    /// <exception cref="InvalidOperationException">The database is retired.</exception>
     public void ChangeOwners(DatabaseOwners owners)
     {
+        EnsureGoverned();
         OwnerUsers = owners.Users;
         OwnerGroups = owners.Groups;
     }
+
+    /// <summary>Retires the database: it stays in the inventory, but nothing changes it any more.</summary>
+    /// <exception cref="InvalidOperationException">The database is already retired.</exception>
+    public void Retire(DateTimeOffset now)
+    {
+        EnsureGoverned();
+        RetiredAt = now;
+    }
+
+    private void EnsureGoverned()
+    {
+        if (IsRetired)
+        {
+            throw new InvalidOperationException($"The database {Id} is retired: it accepts no change.");
+        }
+    }
+
+    private static DatabaseHosting Validated(DatabaseHosting hosting)
+        => Enum.IsDefined(hosting) ? hosting : throw new ArgumentOutOfRangeException(nameof(hosting), hosting, "Unknown database hosting.");
 }

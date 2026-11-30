@@ -3,6 +3,7 @@ using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace Grant.Inventory.Features.ChangeOwners;
@@ -15,7 +16,7 @@ internal static class ChangeOwnersEndpoint
             .WithName("ChangeOwners")
             .WithSummary("Replaces the owners of a database.");
 
-    private static async Task<Results<Ok<OwnersPayload>, NotFound, ValidationProblem>> HandleAsync(
+    private static async Task<Results<Ok<OwnersPayload>, NotFound, Conflict<ProblemDetails>, ValidationProblem>> HandleAsync(
         DatabaseId id,
         OwnersPayload request,
         ISender sender,
@@ -30,6 +31,8 @@ internal static class ChangeOwnersEndpoint
         {
             OwnersChanged changed => TypedResults.Ok(OwnersPayload.From(changed.Owners)),
             DatabaseNotFound => TypedResults.NotFound(),
+            DatabaseRetired => InventoryProblems.Retired(),
+            DatabaseChangedConcurrently => InventoryProblems.ChangedConcurrently(),
             null => throw new InvalidOperationException("Changing the owners returned no outcome."),
         };
     }

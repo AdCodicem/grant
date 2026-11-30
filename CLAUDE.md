@@ -8,10 +8,12 @@ the instruction, then why in one clause, with exact names.
 Grant governs access to production databases: who may connect to which
 database, with which rights, for how long, approved by whom, with every action
 recorded. It is one ASP.NET Core host (API, backend for frontend, React SPA)
-shipped as a container image on GHCR. It is not a database proxy, a secret
-manager or a SQL client, and it never issues tokens or stores passwords: an
-external OpenID Connect provider signs users in. Its scope is being settled by
-milestone M00 (`docs/roadmap.md`).
+shipped as a container image on GHCR. It is not a wire-protocol proxy or a
+secret manager, and it never issues tokens or keeps a password it generates:
+an external OpenID Connect provider signs users in. Its positioning is
+`docs/adr/0003-positioning.md`: native, short-lived database accounts first,
+then a governed SQL editor and an MCP server that run statements under
+policies.
 
 ## Commands
 

@@ -36,6 +36,8 @@ tests/
 | Access | Access requests, their approval by someone other than the requester, time-bound grants | Skeleton; scope from the roadmap |
 | Audit | The append-only record of every decision and action | Skeleton; scope from the roadmap |
 | Credentials | Short-lived accounts on the governed databases (PostgreSQL, SQL Server) | Skeleton; scope from the roadmap |
+| Policies | Statement policies and the risk of a statement (M07) | Planned |
+| Console | The governed SQL editor and the MCP server for agents (M08, M09) | Planned |
 
 ## Dependency rules
 

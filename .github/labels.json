@@ -10,6 +10,8 @@
   {"name": "area: access", "color": "c5def5", "description": "The Access module: requests, approvals, time-bound grants"},
   {"name": "area: audit", "color": "c5def5", "description": "The Audit module: the record of every decision and action"},
   {"name": "area: credentials", "color": "c5def5", "description": "The Credentials module: short-lived accounts on the governed databases"},
+  {"name": "area: policies", "color": "c5def5", "description": "The Policies module: statement policies and the risk of a statement"},
+  {"name": "area: console", "color": "c5def5", "description": "The Console module: the governed SQL editor and the MCP server for agents"},
   {"name": "area: host", "color": "c5def5", "description": "The host: API composition, sign-in (backend for frontend), configuration"},
   {"name": "area: web", "color": "c5def5", "description": "The React front end (src/web)"},
   {"name": "area: ci", "color": "c5def5", "description": "Workflows, releases, the container image, repository tooling"},

@@ -9,14 +9,21 @@ var postgres = builder.AddPostgres("postgres")
     .WithPgWeb();
 var grantDb = postgres.AddDatabase("grantdb");
 
-// Databases Grant governs, to try the connectors against both supported engines.
-builder.AddPostgres("target-postgres").AddDatabase("sales");
-builder.AddSqlServer("target-sqlserver").AddDatabase("hr");
+// Databases Grant governs, to try the connectors against both supported engines. Grant's
+// credential for each is a secret named after the server (`target-postgres`,
+// `target-sqlserver`): register the databases with those names and the host port the
+// dashboard shows, then check their connection. Their development certificates are
+// self-signed, hence TrustServerCertificate.
+var targetPostgres = builder.AddPostgres("target-postgres");
+targetPostgres.AddDatabase("sales");
+var targetSqlServer = builder.AddSqlServer("target-sqlserver");
+targetSqlServer.AddDatabase("hr");
 
 // Development OIDC provider. A plain container: the Aspire Keycloak integration is
-// preview only. The realm (the `grant` client, its roles, the users alice, an
-// inventory administrator, and bob, a reader) is imported from ./Realms; the client
-// secret and the users' password come from secret parameters, never from the file.
+// preview only. The realm (the `grant` client, its roles and groups, the users alice,
+// an inventory administrator, and bob, a reader in the sales-dba group) is imported
+// from ./Realms; the client secret and the users' password come from secret
+// parameters, never from the file.
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", secret: true);
 var oidcClientSecret = builder.AddParameter("oidc-client-secret", secret: true);
 var devUserPassword = builder.AddParameter("dev-user-password", secret: true);
@@ -41,6 +48,12 @@ var host = builder.AddDotnetProject("host", "../Grant.Host/Grant.Host.csproj")
     .WithEnvironment("Authentication__Oidc__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/grant"))
     .WithEnvironment("Authentication__Oidc__ClientId", "grant")
     .WithEnvironment("Authentication__Oidc__ClientSecret", oidcClientSecret)
+    .WithEnvironment("ConnectionSecrets__target-postgres__Username", "postgres")
+    .WithEnvironment("ConnectionSecrets__target-postgres__Password", targetPostgres.Resource.PasswordParameter)
+    .WithEnvironment("ConnectionSecrets__target-postgres__TrustServerCertificate", "true")
+    .WithEnvironment("ConnectionSecrets__target-sqlserver__Username", "sa")
+    .WithEnvironment("ConnectionSecrets__target-sqlserver__Password", targetSqlServer.Resource.PasswordParameter)
+    .WithEnvironment("ConnectionSecrets__target-sqlserver__TrustServerCertificate", "true")
     .WithExternalHttpEndpoints();
 
 // The SPA in development: Vite serves it on a fixed port (the realm's redirect URIs

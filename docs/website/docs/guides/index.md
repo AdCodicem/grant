@@ -15,6 +15,31 @@ that may change the schema, then start the image with:
 | `Authentication__Oidc__Authority` | Your OpenID Connect provider's issuer URL |
 | `Authentication__Oidc__ClientId` | The client registered for Grant |
 | `Authentication__Oidc__ClientSecret` | Its secret, from your platform's secret store |
+| `Authentication__Oidc__GroupsClaim` | The ID token claim that lists the user's groups (default `groups`) |
+| `ConnectionSecrets__<name>__Username`, `__Password` | Grant's privileged account on a governed server, for the databases whose `connectionSecret` is `<name>` |
+| `ConnectionSecrets__<name>__TrustServerCertificate` | `true` to accept a certificate Grant cannot validate (and, on PostgreSQL, a connection without TLS); default `false` |
+
+Set the `ConnectionSecrets__*` values from your platform's secret store, never
+in a file. Grant reads them when an administrator checks a connection, and keeps
+no copy.
 
 Deploy by digest, and verify the image first
 ([Verifying a release](https://github.com/AdCodicem/grant/blob/main/SECURITY.md#verifying-a-release)).
+
+## Register a database
+
+As an inventory administrator (the `grant-inventory-admin` role):
+
+1. Under **Environments**, define the environment the database belongs to and
+   its kind, production or non-production, if it is not there yet.
+2. Under **Databases**, choose **Register a database**: its name, engine,
+   environment, hosting, host, port and catalog, the name of the secret that
+   holds Grant's credential for its server, and its owners (users by their
+   OpenID Connect subject, or groups). A database without an owner cannot be
+   requested.
+3. Set the secret's values in Grant's configuration
+   (`ConnectionSecrets__<name>__Username` and `__Password`), then open the
+   database and choose **Check the connection**.
+
+A database is never deleted: **Retire** keeps it, listed apart, with its
+history.

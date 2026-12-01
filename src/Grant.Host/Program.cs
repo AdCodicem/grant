@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using AdCodicem.ValueObjects.AspNetCore.Http;
 using AdCodicem.ValueObjects.OpenApi;
 using Grant.Access;
@@ -8,6 +7,8 @@ using Grant.Host.Authentication;
 using Grant.Inventory;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Modules;
+using Grant.SharedKernel.Secrets;
+using Grant.SharedKernel.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Scalar.AspNetCore;
 
@@ -20,13 +21,21 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 builder.Services.AddScoped<AuditInterceptor>();
+// Grant's privileged credentials for the governed servers, from configuration until M10.
+builder.Services.AddSingleton<IConnectionSecretStore, ConfigurationConnectionSecretStore>();
 builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddValueObjectHttpProblemDetails();
 // A refused JSON body reaches the value-object problem details instead of a bare 400.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(WireNames.Converter());
+    // A missing or null member is a 400, never a default value that reaches the domain.
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+    options.SerializerOptions.RespectNullableAnnotations = true;
+});
 builder.Services.AddOpenApi(options => options.AddValueObjects());
 
 builder.AddBffAuthentication();

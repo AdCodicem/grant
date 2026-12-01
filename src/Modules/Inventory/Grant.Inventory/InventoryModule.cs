@@ -1,6 +1,13 @@
+using Grant.Inventory.Connectivity;
+using Grant.Inventory.Features.ChangeOwners;
+using Grant.Inventory.Features.CheckConnection;
+using Grant.Inventory.Features.DefineEnvironment;
+using Grant.Inventory.Features.EditDatabase;
 using Grant.Inventory.Features.GetDatabase;
 using Grant.Inventory.Features.ListDatabases;
+using Grant.Inventory.Features.ListEnvironments;
 using Grant.Inventory.Features.RegisterDatabase;
+using Grant.Inventory.Features.RetireDatabase;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Persistence;
@@ -20,7 +27,7 @@ public static class InventoryModule
     /// <summary>Who may read the inventory.</summary>
     public const string ReadPolicy = "inventory.read";
 
-    /// <summary>Who may register or change databases.</summary>
+    /// <summary>Who may register or change databases and environments.</summary>
     public const string WritePolicy = "inventory.write";
 
     /// <summary>The role that grants <see cref="WritePolicy"/>.</summary>
@@ -38,10 +45,15 @@ public static class InventoryModule
         return services;
     }
 
-    /// <summary>Registers the module: data access and authorization policies. Handlers are found by Mediator.</summary>
+    /// <summary>
+    /// Registers the module: data access, connection checkers and authorization policies. Handlers
+    /// are found by Mediator; the host registers an <see cref="SharedKernel.Secrets.IConnectionSecretStore"/>.
+    /// </summary>
     public static IServiceCollection AddInventoryModule(this IServiceCollection services)
     {
         services.AddInventoryData();
+        services.AddSingleton<IConnectionChecker, PostgreSqlConnectionChecker>();
+        services.AddSingleton<IConnectionChecker, SqlServerConnectionChecker>();
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadPolicy, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(WritePolicy, policy => policy.RequireRole(AdministratorRole));
@@ -55,6 +67,12 @@ public static class InventoryModule
         group.MapRegisterDatabase();
         group.MapGetDatabase();
         group.MapListDatabases();
+        group.MapEditDatabase();
+        group.MapChangeOwners();
+        group.MapRetireDatabase();
+        group.MapCheckConnection();
+        group.MapDefineEnvironment();
+        group.MapListEnvironments();
         return api;
     }
 

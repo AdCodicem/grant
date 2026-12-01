@@ -77,6 +77,7 @@ internal static class BffAuthentication
                 options.Scope.Add("profile");
                 options.TokenValidationParameters.NameClaimType = BffClaims.Name;
                 options.TokenValidationParameters.RoleClaimType = BffClaims.Roles;
+                options.Events.OnRedirectToIdentityProviderForSignOut = AnswerSignOutLocation;
             });
 
         return builder;
@@ -97,18 +98,34 @@ internal static class BffAuthentication
                 new AuthenticationProperties { RedirectUri = "/" },
                 [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
             .AddEndpointFilter<CsrfHeaderFilter>()
-            .WithSummary("Ends the session here and at the provider.");
+            .WithSummary("Ends the session here; answers the provider's end-session URL, for the browser to go to.");
 
-        bff.MapGet("/user", (HttpContext context) => context.User.Identity?.IsAuthenticated == true
+        bff.MapGet("/user", (HttpContext context, IOptions<OidcSettings> settings) => context.User.Identity?.IsAuthenticated == true
                 ? Results.Ok(new SessionUser(
                     context.User.FindFirst(BffClaims.Subject)?.Value ?? string.Empty,
                     context.User.Identity.Name,
-                    [.. context.User.FindAll(BffClaims.Roles).Select(claim => claim.Value)]))
+                    [.. context.User.FindAll(BffClaims.Roles).Select(claim => claim.Value)],
+                    [.. context.User.FindAll(settings.Value.GroupsClaim).Select(claim => claim.Value)]))
                 : Results.Unauthorized())
             .AllowAnonymous()
             .WithSummary("The signed-in user, or 401.");
 
         return endpoints;
+    }
+
+    // The SPA calls /bff/logout with fetch (it carries X-CSRF), and fetch cannot follow a
+    // redirect to the provider's origin: answer the end-session URL instead, and the SPA
+    // navigates to it. The session cookie is already deleted by then.
+    private static Task AnswerSignOutLocation(RedirectContext context)
+    {
+        if (context.Request.Headers[CsrfHeaderFilter.HeaderName] != "1")
+        {
+            return Task.CompletedTask;
+        }
+
+        context.HandleResponse();
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        return context.Response.WriteAsJsonAsync(new SignOutLocation(context.ProtocolMessage.CreateLogoutRequestUrl()));
     }
 
     // Only a local path: an absolute URL here would make the login an open redirect.
@@ -119,8 +136,13 @@ internal static class BffAuthentication
             : "/";
 }
 
+/// <summary>Where the browser goes to end the session at the provider.</summary>
+/// <param name="Location">The provider's end-session URL.</param>
+internal sealed record SignOutLocation(string Location);
+
 /// <summary>The signed-in user, as the SPA sees it.</summary>
 /// <param name="Subject">The OIDC subject.</param>
 /// <param name="Name">The display name, when the provider gives one.</param>
 /// <param name="Roles">The user's roles.</param>
-internal sealed record SessionUser(string Subject, string? Name, IReadOnlyList<string> Roles);
+/// <param name="Groups">The user's groups, from the configured groups claim.</param>
+internal sealed record SessionUser(string Subject, string? Name, IReadOnlyList<string> Roles, IReadOnlyList<string> Groups);

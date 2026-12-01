@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -10,28 +11,38 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <summary>Registers a database in the inventory.</summary>
 /// <param name="Name">The display name.</param>
 /// <param name="Engine">The engine that runs the database.</param>
-/// <param name="Environment">The environment it belongs to.</param>
+/// <param name="Environment">The environment it belongs to, already defined.</param>
+/// <param name="Hosting">Who runs the server.</param>
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, when known.</param>
+/// <param name="Owners">Who answers for it; may be none yet, but then it cannot be requested.</param>
 public sealed record RegisterDatabase(
     DatabaseName Name,
     DatabaseEngine Engine,
     EnvironmentName Environment,
+    DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
-    CatalogName Catalog) : ICommand<RegisterDatabaseOutcome>;
+    CatalogName Catalog,
+    SecretName? ConnectionSecret,
+    DatabaseOwners Owners) : ICommand<RegisterDatabaseOutcome>;
 
 /// <summary>The database was registered.</summary>
 /// <param name="Id">Its new identifier.</param>
 public sealed record DatabaseRegistered(DatabaseId Id);
 
-/// <summary>The same server endpoint and catalog is already registered.</summary>
+/// <summary>The same server endpoint and catalog is already registered and not retired.</summary>
 /// <param name="ExistingId">The identifier of the database already registered.</param>
 public sealed record DatabaseAlreadyRegistered(DatabaseId ExistingId);
 
+/// <summary>The environment named is not defined: an administrator defines it first.</summary>
+/// <param name="Environment">The environment named.</param>
+public sealed record EnvironmentNotDefined(EnvironmentName Environment);
+
 /// <summary>What registering a database did.</summary>
-public union RegisterDatabaseOutcome(DatabaseRegistered, DatabaseAlreadyRegistered);
+public union RegisterDatabaseOutcome(DatabaseRegistered, DatabaseAlreadyRegistered, EnvironmentNotDefined);
 
 /// <summary>Handles <see cref="RegisterDatabase"/>.</summary>
 public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider timeProvider)
@@ -45,14 +56,22 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
             return new DatabaseAlreadyRegistered(existing);
         }
 
+        if (!await db.Environments.AnyAsync(environment => environment.Name == command.Environment, cancellationToken))
+        {
+            return new EnvironmentNotDefined(command.Environment);
+        }
+
         var database = ManagedDatabase.Register(
             DatabaseId.New(timeProvider.GetUtcNow()),
             command.Name,
             command.Engine,
             command.Environment,
+            command.Hosting,
             command.Host,
             command.Port,
-            command.Catalog);
+            command.Catalog,
+            command.ConnectionSecret,
+            command.Owners);
         db.Databases.Add(database);
 
         try
@@ -74,7 +93,8 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
     private Task<DatabaseId?> FindExistingAsync(RegisterDatabase command, CancellationToken cancellationToken)
         => db.Databases
             .AsNoTracking()
-            .Where(database => database.Host == command.Host && database.Port == command.Port && database.Catalog == command.Catalog)
+            .Where(database => database.RetiredAt == null
+                && database.Host == command.Host && database.Port == command.Port && database.Catalog == command.Catalog)
             .Select(database => (DatabaseId?)database.Id)
             .FirstOrDefaultAsync(cancellationToken);
 }

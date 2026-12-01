@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { api, ApiError, errorMessage } from "./client";
+import { getSessionUser, signOut } from "./session";
+
+function answer(
+  status: number,
+  body: string | null,
+  type = "application/json",
+) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(body, { status, headers: { "Content-Type": type } }),
+      ),
+    ),
+  );
+}
+
+describe("api client", () => {
+  it("reads the problem details of a refused call", async () => {
+    answer(
+      409,
+      JSON.stringify({
+        title: "Database retired",
+        detail: "It accepts no change.",
+      }),
+      "application/problem+json",
+    );
+
+    const error = await api
+      .put("/api/x", {})
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(409);
+    expect(errorMessage(error)).toBe("It accepts no change.");
+  });
+
+  it("names the status when the body is not JSON", async () => {
+    answer(502, "<html>Bad gateway</html>", "text/html");
+
+    const error = await api.get("/api/x").catch((caught: unknown) => caught);
+
+    expect(errorMessage(error)).toBe("The request failed with status 502.");
+  });
+
+  it("survives a problem body that is not valid JSON", async () => {
+    answer(500, "{ not json", "application/problem+json");
+
+    const error = await api.get("/api/x").catch((caught: unknown) => caught);
+
+    expect((error as ApiError).problem).toBeUndefined();
+  });
+
+  it("joins the validation messages", () => {
+    const error = new ApiError(400, {
+      title: "Invalid",
+      errors: { port: ["Too high."], host: ["Missing."] },
+    });
+
+    expect(errorMessage(error)).toBe("Invalid Too high. Missing.");
+    expect(error.fieldErrors("port")).toEqual(["Too high."]);
+    expect(error.fieldErrors("name")).toEqual([]);
+  });
+
+  it("describes errors that are not the host's", () => {
+    expect(errorMessage(new Error("Offline"))).toBe("Offline");
+    expect(errorMessage("nope")).toBe("Something went wrong.");
+  });
+});
+
+describe("session", () => {
+  it("rethrows a failure that is not a missing session", async () => {
+    answer(500, JSON.stringify({ title: "Boom" }), "application/problem+json");
+
+    await expect(getSessionUser()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("goes home when the host gives no provider sign-out", async () => {
+    answer(204, null);
+
+    await expect(signOut()).resolves.toBe("/");
+  });
+});

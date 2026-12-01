@@ -2,8 +2,8 @@
 
 The most likely and most damaging security problems for this project, and
 what addresses each. Reviewed at each minor release and whenever a new kind of
-component or external interface is added. Last review: 2026-11-30 (the weekly
-link check).
+component or external interface is added. Last review: 2026-11-30 (M01: the
+connection check to governed databases, and the weekly link check).
 
 ## What is at stake
 
@@ -25,7 +25,7 @@ to production databases is a direct path to them.
 | 4 | Leaked credentials | Low, high | Secrets only in environments limited to `main`; gitleaks; secret scanning with push protection |
 | 5 | Workflow injection through pull request metadata | Low, high | No `pull_request_target`; untrusted values through `env:` only; zizmor |
 | 6 | A vulnerability reported but left unfixed | Low, medium | Private vulnerability reporting, 14-day first answer, 90-day coordinated disclosure (SECURITY.md) |
-| 7 | Database credentials leak from Grant (configuration, logs, memory dumps, backups) | Medium, high | Credentials never stored in the repository or in images; short-lived credentials preferred over stored passwords; secrets read from the deployment's secret store; logs never contain connection strings (to design and test) |
+| 7 | Database credentials leak from Grant (configuration, logs, memory dumps, backups) | Medium, high | Credentials never stored in the repository or in images; Grant's database stores only the name of the secret, never its value; the value is read from configuration (the deployment's secret store) when a check needs it, never returned by the API, and `ConnectionCredential.ToString` hides it; drivers' exceptions are logged, never connection strings; integration tests show no credential in Grant's database, in an API response or in a log; short-lived credentials preferred over stored passwords |
 | 8 | Authorization bypass: a user obtains access that was not approved, or keeps it past its expiry | Medium, high | Deny by default; every grant checked server-side with an expiry; tests for each authorization rule; CodeQL and the .NET security analyzers |
 | 9 | SQL injection or privilege escalation through queries Grant runs or relays | Medium, high | Parameterized queries only; Grant's own database accounts hold the least privilege; statements relayed on a user's behalf run under that user's granted rights, never Grant's |
 | 10 | Audit trail tampering or loss | Low, high | Append-only audit records, written before the action they describe completes; the audit store is not writable through the application's normal paths |
@@ -38,7 +38,7 @@ Every way untrusted input reaches code that runs with someone's privileges.
 | Entry point | Input | Runs with | Critical path and protection |
 | --- | --- | --- | --- |
 | HTTP API and React front end | Requests, tokens, request and approval payloads, SQL text submitted by users | Grant's service identity | Authentication on every endpoint, server-side authorization, input validation, CodeQL and the .NET security analyzers |
-| Connections to target databases | Result sets and errors returned by those databases | Grant's or the granted credentials | Results encoded on output, errors never echoed with secrets, least-privilege credentials |
+| Connections to target databases (Inventory's connection check, M01) | The host, port and catalog an inventory administrator registered; the server's answers and errors | Grant's privileged credential for that server | Administrators only (`inventory.write`); connection strings built by the drivers' builders, never by concatenation; TLS validated unless the secret trusts the server; no pooling, 10-second timeouts; the browser gets an outcome and the server's version, never the server's error, which goes to the logs; an administrator can point the check at any host and port, which makes it a probe of the network Grant runs in: restrict Grant's egress to the database networks |
 | Container image (`container.yml`) | Base images and packages | The build job, with no write token | Base images pinned by digest, Grype scan blocking critical and high findings, provenance, SBOM and attestation |
 | Pull requests (`ci.yml`, `lint.yml`, `codeql.yml`) | Untrusted code, titles, branch names | A read-only token, no secret | No `pull_request_target`; untrusted values through `env:` only; zizmor, CodeQL and dependency review; `gate` required before merge |
 | Weekly link check (`links.yml`) | The external pages the documents cite | A read-only token (`contents: read`), no secret | Schedule and manual dispatch only; lychee reads pages and runs nothing from them; a failure only notifies the maintainer |

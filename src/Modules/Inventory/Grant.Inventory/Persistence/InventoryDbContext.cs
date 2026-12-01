@@ -15,6 +15,9 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     /// <summary>The registered databases.</summary>
     public DbSet<ManagedDatabase> Databases => Set<ManagedDatabase>();
 
+    /// <summary>The environments databases belong to.</summary>
+    public DbSet<DeploymentEnvironment> Environments => Set<DeploymentEnvironment>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -1,12 +1,16 @@
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
 using Respawn;
+using Serilog.Core;
 using Testcontainers.PostgreSql;
 
 namespace Grant.IntegrationTests;
@@ -19,6 +23,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
 {
     public static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
 
+    public const string EndSessionEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/logout";
+
     private PostgreSqlContainer? _postgres;
     private Respawner? _respawner;
 
@@ -27,6 +33,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     private string ConnectionString { get; set; } = "Host=localhost;Database=unavailable";
 
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>Changes a configuration value of the running host, as a platform would.</summary>
+    public void SetSetting(string key, string? value) => Services.GetRequiredService<IConfiguration>()[key] = value;
 
     public async ValueTask InitializeAsync()
     {
@@ -72,7 +81,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await _respawner.ResetAsync(connection);
-        Clock.SetUtcNow(Now);
+        // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
+        Clock.AdjustTime(Now);
     }
 
     /// <summary>A client that signs in as <paramref name="subject"/> with <paramref name="roles"/>, or anonymous.</summary>
@@ -100,8 +110,19 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // Serilog reads its sinks from the container (ReadFrom.Services). One sink for every
+            // host of the run: Serilog's static logger may route one host's events to another's.
+            services.AddSingleton<ILogEventSink>(CapturedLogs.Shared);
             services.AddAuthentication(TestAuthenticationHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+            // The provider's metadata, as discovery would read it: no call leaves the test.
+            services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+                options.Configuration = new OpenIdConnectConfiguration
+                {
+                    Issuer = "https://identity.invalid/realms/grant",
+                    AuthorizationEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/auth",
+                    EndSessionEndpoint = EndSessionEndpoint,
+                });
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.DefaultScheme = TestAuthenticationHandler.SchemeName;

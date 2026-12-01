@@ -3,7 +3,7 @@
 The most likely and most damaging security problems for this project, and
 what addresses each. Reviewed at each minor release and whenever a new kind of
 component or external interface is added. Last review: 2026-11-30 (M01: the
-connection check to governed databases).
+connection check to governed databases, and the weekly link check).
 
 ## What is at stake
 
@@ -41,6 +41,7 @@ Every way untrusted input reaches code that runs with someone's privileges.
 | Connections to target databases (Inventory's connection check, M01) | The host, port and catalog an inventory administrator registered; the server's answers and errors | Grant's privileged credential for that server | Administrators only (`inventory.write`); connection strings built by the drivers' builders, never by concatenation; TLS validated unless the secret trusts the server; no pooling, 10-second timeouts; the browser gets an outcome and the server's version, never the server's error, which goes to the logs; an administrator can point the check at any host and port, which makes it a probe of the network Grant runs in: restrict Grant's egress to the database networks |
 | Container image (`container.yml`) | Base images and packages | The build job, with no write token | Base images pinned by digest, Grype scan blocking critical and high findings, provenance, SBOM and attestation |
 | Pull requests (`ci.yml`, `lint.yml`, `codeql.yml`) | Untrusted code, titles, branch names | A read-only token, no secret | No `pull_request_target`; untrusted values through `env:` only; zizmor, CodeQL and dependency review; `gate` required before merge |
+| Weekly link check (`links.yml`) | The external pages the documents cite | A read-only token (`contents: read`), no secret | Schedule and manual dispatch only; lychee reads pages and runs nothing from them; a failure only notifies the maintainer |
 | Release (`release.yml`) | A dispatch on `main` | The release App and registries' OIDC, after approval | Builds in a credential-free job; digests checked; approval in `release`; attestations; immutable releases |
 | Renovate | Package registries' metadata | The Renovate App | Three-day release age, required checks before its merges, dependency review |
 

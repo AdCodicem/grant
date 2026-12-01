@@ -1,0 +1,40 @@
+name: links
+
+# The external links of the Markdown documents the site does not build
+# (lychee.toml), once a week and on demand: on pull requests, ci.yml checks only
+# relative links and anchors, so that a site down never blocks a merge. A broken
+# link fails this run, which notifies the maintainer.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  links:
+    name: external links
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check every link
+        # The action pins the lychee release it runs: Renovate's update of the action updates both.
+        uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          args: >-
+            --config lychee.toml --no-progress
+            './*.md' 'docs/*.md' 'docs/adr/*.md' 'docs/milestones/*.md' 'docs/research/*.md' 'docs/reviews/*.md'
+          fail: true
+          jobSummary: true
+        env:
+          # Read-only, for GitHub's rate limit on the many github.com links.
+          GITHUB_TOKEN: ${{ github.token }}

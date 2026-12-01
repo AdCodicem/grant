@@ -1,0 +1,28 @@
+# Link check of the Markdown documents the documentation site does not build
+# (the root documents, docs/*.md, the ADRs, milestones, research and reviews);
+# the site checks its own with Docusaurus' onBrokenLinks. ci.yml runs it offline on
+# every pull request (relative links and anchors); links.yml checks the external
+# links once a week, so that a site down never blocks a merge.
+
+# Anchors count: an ADR that cites "landscape, Gaps" must land on that heading.
+include_fragments = "full"
+
+# Regular expressions on the paths of the documents.
+exclude_path = [
+  # Built and checked by Docusaurus.
+  '(^|/)docs/website/',
+  # Placeholders by design (000X-title.md).
+  'docs/adr/adr-template\.md$',
+]
+
+exclude = [
+  # semantic-release writes it at the first release.
+  'CHANGELOG\.md$',
+]
+
+# Polite to the sites cited; a slow site is retried, not failed at once.
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+accept = ["200..=299", "429"]

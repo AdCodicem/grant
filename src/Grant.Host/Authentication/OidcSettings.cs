@@ -20,6 +20,13 @@ internal sealed class OidcSettings
 
     public string? ClientSecret { get; set; }
 
+    /// <summary>
+    /// The claim that lists the user's groups, which may own databases: <c>groups</c> for
+    /// Keycloak, Entra ID and Okta. The provider must put it in the ID token.
+    /// </summary>
+    [Required]
+    public string GroupsClaim { get; set; } = "groups";
+
     /// <summary>Only a local provider over plain HTTP turns this off.</summary>
     public bool RequireHttpsMetadata { get; set; } = true;
 }

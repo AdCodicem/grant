@@ -21,6 +21,12 @@ internal sealed class ManagedDatabaseConfiguration : IEntityTypeConfiguration<Ma
             .HasForeignKey(database => database.Environment)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Owners as two arrays: the queries that matter ("databases a user or one of their
+        // groups owns", M02) are array containment, which a GIN index serves.
+        builder.Ignore(database => database.Owners);
+        builder.PrimitiveCollection(database => database.OwnerUsers).IsRequired();
+        builder.PrimitiveCollection(database => database.OwnerGroups).IsRequired();
+
         // One server endpoint and catalog is one database, whatever its display name.
         builder.HasIndex(database => new { database.Host, database.Port, database.Catalog }).IsUnique();
         builder.HasIndex(database => database.Environment);

@@ -46,8 +46,26 @@
             "access.token.claim": "true",
             "userinfo.token.claim": "true"
           }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
         }
       ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "sales-dba",
+      "path": "/sales-dba"
     }
   ],
   "users": [
@@ -86,6 +104,9 @@
       ],
       "realmRoles": [
         "default-roles-grant"
+      ],
+      "groups": [
+        "/sales-dba"
       ]
     }
   ]

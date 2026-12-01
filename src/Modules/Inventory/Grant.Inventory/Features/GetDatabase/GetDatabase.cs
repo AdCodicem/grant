@@ -21,6 +21,7 @@ public sealed record GetDatabase(DatabaseId Id) : IQuery<DatabaseDetails?>;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="Owners">Who answers for it.</param>
 /// <param name="CreatedBy">Who registered it.</param>
 /// <param name="CreatedAt">When it was registered.</param>
 /// <param name="ModifiedBy">Who changed it last.</param>
@@ -35,6 +36,7 @@ public sealed record DatabaseDetails(
     HostName Host,
     PortNumber Port,
     CatalogName Catalog,
+    OwnersPayload Owners,
     UserId CreatedBy,
     DateTimeOffset CreatedAt,
     UserId ModifiedBy,
@@ -58,6 +60,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
                 database.Host,
                 database.Port,
                 database.Catalog,
+                new OwnersPayload(database.OwnerUsers, database.OwnerGroups),
                 database.CreatedBy,
                 database.CreatedAt,
                 database.ModifiedBy,

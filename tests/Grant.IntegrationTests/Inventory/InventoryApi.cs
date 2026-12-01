@@ -22,6 +22,7 @@ internal static class InventoryApi
                 ["host"] = "sales-db.internal.example",
                 ["port"] = 5432,
                 ["catalog"] = "sales",
+                ["owners"] = new { users = new[] { "carol" }, groups = new[] { "sales-dba" } },
             },
             change);
 
@@ -37,8 +38,17 @@ internal static class InventoryApi
                 ["host"] = "sales-db.staging.example",
                 ["port"] = 1433,
                 ["catalog"] = "sales",
+                ["owners"] = new { users = Array.Empty<string>(), groups = Array.Empty<string>() },
             },
             change);
+
+    /// <summary>Registers <paramref name="payload"/> and returns the new database's route.</summary>
+    public static async Task<string> RegisterAsync(HttpClient client, Dictionary<string, object?> payload)
+    {
+        using var response = await client.PostAsJsonAsync(Databases, payload, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        return response.Headers.Location!.ToString();
+    }
 
     public static async Task DefineEnvironmentAsync(HttpClient client, string name, string kind)
     {

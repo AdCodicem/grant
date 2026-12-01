@@ -17,6 +17,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="Owners">Who answers for it (empty lists for none yet).</param>
 public sealed record RegisterDatabaseRequest(
     DatabaseName Name,
     DatabaseEngine Engine,
@@ -24,7 +25,8 @@ public sealed record RegisterDatabaseRequest(
     DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
-    CatalogName Catalog);
+    CatalogName Catalog,
+    OwnersPayload Owners);
 
 /// <summary>The answer to a successful registration.</summary>
 /// <param name="Id">The new database's identifier.</param>
@@ -43,8 +45,13 @@ internal static class RegisterDatabaseEndpoint
         ISender sender,
         CancellationToken cancellationToken)
     {
+        if (!request.Owners.TryToOwners(out var owners, out var invalidOwners))
+        {
+            return invalidOwners;
+        }
+
         var outcome = await sender.Send(
-            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog),
+            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, owners),
             cancellationToken);
 
         return outcome switch

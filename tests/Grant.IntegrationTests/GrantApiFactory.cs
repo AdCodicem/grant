@@ -72,7 +72,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await _respawner.ResetAsync(connection);
-        Clock.SetUtcNow(Now);
+        // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
+        Clock.AdjustTime(Now);
     }
 
     /// <summary>A client that signs in as <paramref name="subject"/> with <paramref name="roles"/>, or anonymous.</summary>

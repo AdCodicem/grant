@@ -15,6 +15,7 @@ public sealed class TestAuthenticationHandler(
     public const string SchemeName = "Test";
     public const string SubjectHeader = "X-Test-Subject";
     public const string RolesHeader = "X-Test-Roles";
+    public const string GroupsHeader = "X-Test-Groups";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -25,8 +26,15 @@ public sealed class TestAuthenticationHandler(
 
         var roles = Request.Headers[RolesHeader].ToString()
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var groups = Request.Headers[GroupsHeader].ToString()
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var identity = new ClaimsIdentity(
-            [new Claim("sub", subject), new Claim("name", subject), .. roles.Select(role => new Claim("roles", role))],
+            [
+                new Claim("sub", subject),
+                new Claim("name", subject),
+                .. roles.Select(role => new Claim("roles", role)),
+                .. groups.Select(group => new Claim("groups", group)),
+            ],
             SchemeName,
             "name",
             "roles");

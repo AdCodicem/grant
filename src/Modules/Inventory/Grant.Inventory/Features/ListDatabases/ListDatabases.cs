@@ -18,13 +18,15 @@ public sealed record ListDatabases(EnvironmentName? Environment, EnvironmentKind
 /// <param name="Environment">The environment.</param>
 /// <param name="EnvironmentKind">The environment's kind.</param>
 /// <param name="Hosting">Who runs the server.</param>
+/// <param name="Owners">Who answers for it.</param>
 public sealed record DatabaseSummary(
     DatabaseId Id,
     DatabaseName Name,
     DatabaseEngine Engine,
     EnvironmentName Environment,
     EnvironmentKind EnvironmentKind,
-    DatabaseHosting Hosting);
+    DatabaseHosting Hosting,
+    OwnersPayload Owners);
 
 /// <summary>Handles <see cref="ListDatabases"/>.</summary>
 public sealed class ListDatabasesHandler(InventoryDbContext db) : IQueryHandler<ListDatabases, IReadOnlyList<DatabaseSummary>>
@@ -53,7 +55,8 @@ public sealed class ListDatabasesHandler(InventoryDbContext db) : IQueryHandler<
                 row.database.Engine,
                 row.database.Environment,
                 row.environment.Kind,
-                row.database.Hosting))
+                row.database.Hosting,
+                new OwnersPayload(row.database.OwnerUsers, row.database.OwnerGroups)))
             .ToListAsync(cancellationToken);
     }
 }

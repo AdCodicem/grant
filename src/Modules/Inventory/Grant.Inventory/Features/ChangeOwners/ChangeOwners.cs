@@ -15,11 +15,8 @@ public sealed record ChangeOwners(DatabaseId Id, DatabaseOwners Owners) : IComma
 /// <param name="Owners">The owners, as stored.</param>
 public sealed record OwnersChanged(DatabaseOwners Owners);
 
-/// <summary>No database has this identifier.</summary>
-public sealed record DatabaseNotFound;
-
 /// <summary>What changing the owners did.</summary>
-public union ChangeOwnersOutcome(OwnersChanged, DatabaseNotFound);
+public union ChangeOwnersOutcome(OwnersChanged, DatabaseNotFound, DatabaseRetired, DatabaseChangedConcurrently);
 
 /// <summary>Handles <see cref="ChangeOwners"/>.</summary>
 public sealed class ChangeOwnersHandler(InventoryDbContext db) : ICommandHandler<ChangeOwners, ChangeOwnersOutcome>
@@ -32,8 +29,12 @@ public sealed class ChangeOwnersHandler(InventoryDbContext db) : ICommandHandler
             return new DatabaseNotFound();
         }
 
+        if (database.IsRetired)
+        {
+            return new DatabaseRetired();
+        }
+
         database.ChangeOwners(command.Owners);
-        await db.SaveChangesAsync(cancellationToken);
-        return new OwnersChanged(database.Owners);
+        return await db.TrySaveAsync(cancellationToken) ? new OwnersChanged(database.Owners) : new DatabaseChangedConcurrently();
     }
 }

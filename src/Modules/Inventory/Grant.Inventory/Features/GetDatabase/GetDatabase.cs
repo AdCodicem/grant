@@ -7,9 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Grant.Inventory.Features.GetDatabase;
 
-/// <summary>Reads one registered database.</summary>
+/// <summary>Reads one registered database, if the reader may see it.</summary>
 /// <param name="Id">The database's identifier.</param>
-public sealed record GetDatabase(DatabaseId Id) : IQuery<DatabaseDetails?>;
+/// <param name="Administrator">Whether the reader is an inventory administrator, who sees every database.</param>
+public sealed record GetDatabase(DatabaseId Id, bool Administrator) : IQuery<DatabaseDetails?>;
 
 /// <summary>A registered database, with who registered and last changed it.</summary>
 /// <param name="Id">The identifier.</param>
@@ -22,6 +23,7 @@ public sealed record GetDatabase(DatabaseId Id) : IQuery<DatabaseDetails?>;
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
 /// <param name="Owners">Who answers for it.</param>
+/// <param name="RetiredAt">When it was retired, or <see langword="null"/> while it is governed.</param>
 /// <param name="CreatedBy">Who registered it.</param>
 /// <param name="CreatedAt">When it was registered.</param>
 /// <param name="ModifiedBy">Who changed it last.</param>
@@ -37,6 +39,7 @@ public sealed record DatabaseDetails(
     PortNumber Port,
     CatalogName Catalog,
     OwnersPayload Owners,
+    DateTimeOffset? RetiredAt,
     UserId CreatedBy,
     DateTimeOffset CreatedAt,
     UserId ModifiedBy,
@@ -50,6 +53,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
         => await db.Databases
             .AsNoTracking()
             .Where(database => database.Id == query.Id)
+            .VisibleTo(query.Administrator)
             .Join(db.Environments, database => database.Environment, environment => environment.Name, (database, environment) => new DatabaseDetails(
                 database.Id,
                 database.Name,
@@ -61,6 +65,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
                 database.Port,
                 database.Catalog,
                 new OwnersPayload(database.OwnerUsers, database.OwnerGroups),
+                database.RetiredAt,
                 database.CreatedBy,
                 database.CreatedAt,
                 database.ModifiedBy,

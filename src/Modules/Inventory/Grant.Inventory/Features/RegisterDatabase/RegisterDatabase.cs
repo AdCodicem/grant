@@ -30,7 +30,7 @@ public sealed record RegisterDatabase(
 /// <param name="Id">Its new identifier.</param>
 public sealed record DatabaseRegistered(DatabaseId Id);
 
-/// <summary>The same server endpoint and catalog is already registered.</summary>
+/// <summary>The same server endpoint and catalog is already registered and not retired.</summary>
 /// <param name="ExistingId">The identifier of the database already registered.</param>
 public sealed record DatabaseAlreadyRegistered(DatabaseId ExistingId);
 
@@ -89,7 +89,8 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
     private Task<DatabaseId?> FindExistingAsync(RegisterDatabase command, CancellationToken cancellationToken)
         => db.Databases
             .AsNoTracking()
-            .Where(database => database.Host == command.Host && database.Port == command.Port && database.Catalog == command.Catalog)
+            .Where(database => database.RetiredAt == null
+                && database.Host == command.Host && database.Port == command.Port && database.Catalog == command.Catalog)
             .Select(database => (DatabaseId?)database.Id)
             .FirstOrDefaultAsync(cancellationToken);
 }

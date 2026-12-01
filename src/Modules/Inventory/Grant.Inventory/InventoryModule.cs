@@ -1,9 +1,11 @@
 using Grant.Inventory.Features.ChangeOwners;
 using Grant.Inventory.Features.DefineEnvironment;
+using Grant.Inventory.Features.EditDatabase;
 using Grant.Inventory.Features.GetDatabase;
 using Grant.Inventory.Features.ListDatabases;
 using Grant.Inventory.Features.ListEnvironments;
 using Grant.Inventory.Features.RegisterDatabase;
+using Grant.Inventory.Features.RetireDatabase;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Persistence;
@@ -58,7 +60,9 @@ public static class InventoryModule
         group.MapRegisterDatabase();
         group.MapGetDatabase();
         group.MapListDatabases();
+        group.MapEditDatabase();
         group.MapChangeOwners();
+        group.MapRetireDatabase();
         group.MapDefineEnvironment();
         group.MapListEnvironments();
         return api;

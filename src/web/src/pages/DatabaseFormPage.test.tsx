@@ -93,6 +93,46 @@ describe("DatabaseFormPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("shows a value the host refused on its field", async () => {
+    renderApp("/databases/new", administrator, [
+      ({ method }) =>
+        method === "POST"
+          ? {
+              status: 400,
+              body: {
+                title: "One or more validation errors occurred.",
+                errors: {
+                  "$.host": ["The value is not a valid HostName."],
+                },
+              },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Name" }),
+      "Sales",
+    );
+    await choose("Environment", "staging");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Host" }),
+      "sales db",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Catalog" }),
+      "sales",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    const host = screen.getByRole("textbox", { name: "Host" });
+    await waitFor(() => {
+      expect(host).toHaveAttribute("aria-invalid", "true");
+    });
+    expect(host).toHaveAccessibleDescription(
+      /The value is not a valid HostName\./,
+    );
+  });
+
   it("edits every attribute but the engine", async () => {
     const { requests } = renderApp(
       `/databases/${sales.id}/edit`,

@@ -23,9 +23,14 @@ export class ApiError extends Error {
     this.problem = problem;
   }
 
-  /** The messages for one field, from a validation problem. */
+  /**
+   * The messages for one field, from a validation problem. The host keys a value it
+   * cannot bind by its JSON path (`$.host`), and a rule of a handler by its name
+   * (`environment`).
+   */
   fieldErrors(field: string): string[] {
-    return this.problem?.errors?.[field] ?? [];
+    const errors = this.problem?.errors ?? {};
+    return [...(errors[field] ?? []), ...(errors[`$.${field}`] ?? [])];
   }
 }
 

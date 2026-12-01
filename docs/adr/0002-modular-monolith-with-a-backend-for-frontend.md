@@ -23,8 +23,8 @@ slices inside each module and Mediator between endpoints and handlers.
 
 The same host is the backend for the React front end: it signs users in with an
 external OpenID Connect provider (authorization code with PKCE), keeps the
-tokens server side and gives the browser a `__Host-` HttpOnly, SameSite=Strict
-session cookie. It never issues tokens or stores passwords.
+tokens out of scripts' reach, encrypted inside a `__Host-` HttpOnly,
+SameSite=Strict session cookie that only the host can read. It never issues tokens or stores passwords.
 
 The application ships as one container image on GHCR. Migrations run once per
 release, from bundles, never at the host's startup.

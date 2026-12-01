@@ -65,6 +65,14 @@ describe("api client", () => {
     expect(error.fieldErrors("name")).toEqual([]);
   });
 
+  it("reads the errors the host keys by JSON path", () => {
+    const error = new ApiError(400, {
+      errors: { "$.host": ["Not a valid HostName."] },
+    });
+
+    expect(error.fieldErrors("host")).toEqual(["Not a valid HostName."]);
+  });
+
   it("describes errors that are not the host's", () => {
     expect(errorMessage(new Error("Offline"))).toBe("Offline");
     expect(errorMessage("nope")).toBe("Something went wrong.");

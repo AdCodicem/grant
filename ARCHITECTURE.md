@@ -24,7 +24,7 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | --- | --- | --- |
 | Anonymous visitor | Load the SPA's static files, start a sign-in, read `/alive` and `/health` | The host, no session |
 | Signed-in user | Read the inventory; later: request access, see their grants | The SPA and `/api`, with the session cookie |
-| Inventory administrator (`grant-inventory-admin` role) | Register and change databases in the inventory | `/api/inventory`, `X-CSRF` header on writes |
+| Inventory administrator (`grant-inventory-admin` role) | Define environments; register, change and retire databases; check Grant's connection to them, which uses Grant's privileged credential | `/api/inventory`, `X-CSRF` header on writes |
 | Approver (planned, Access module) | Approve or refuse another user's request | `/api/access` |
 | Operator | Deploy the image, run the migrations bundles, configure the provider and secrets | The container platform |
 | Maintainer | Merge, release, manage settings and Apps | GitHub ([GOVERNANCE.md](GOVERNANCE.md)) |

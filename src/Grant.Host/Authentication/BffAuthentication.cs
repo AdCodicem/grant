@@ -14,9 +14,9 @@ internal static class BffClaims
 }
 
 /// <summary>
-/// Backend for frontend: the browser never holds a token. The host signs the user in
-/// with OpenID Connect (authorization code with PKCE), keeps the tokens server side,
-/// and gives the browser a <c>__Host-</c> cookie (HttpOnly, Secure, SameSite=Strict).
+/// Backend for frontend: no script in the page can read a token. The host signs the user
+/// in with OpenID Connect (authorization code with PKCE) and keeps the tokens encrypted in
+/// a <c>__Host-</c> cookie (HttpOnly, Secure, SameSite=Strict) that only it can read.
 /// </summary>
 internal static class BffAuthentication
 {

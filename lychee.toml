@@ -16,8 +16,20 @@ exclude_path = [
 ]
 
 exclude = [
-  # semantic-release writes it at the first release.
+  # Both appear with the first release: semantic-release writes the changelog, the
+  # release workflow publishes the documentation site.
   'CHANGELOG\.md$',
+  '^https://adcodicem\.github\.io/grant/',
+  # Sites that refuse automated clients (403 or a Cloudflare challenge) although the
+  # pages exist: checked in a browser on 2026-12-01. Check them by hand when the
+  # research is revised.
+  '^https://acpr\.banque-france\.fr/',
+  '^https://www\.iso\.org/',
+  '^https://www\.g2\.com/',
+  '^https://handbook\.gitlab\.com/',
+  '^https://medium\.com/',
+  # Throttles automated clients with 503.
+  '^https://news\.ycombinator\.com/',
 ]
 
 # Polite to the sites cited; a slow site is retried, not failed at once.
@@ -25,4 +37,5 @@ max_concurrency = 8
 max_retries = 3
 retry_wait_time = 5
 timeout = 30
-accept = ["200..=299", "429"]
+# 429 and 503 say "not now", not "gone": a dead link is a 404 or a 410.
+accept = ["200..=299", "429", "503"]

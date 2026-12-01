@@ -95,7 +95,7 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
         )}
       </Group>
 
-      {retired && (
+      {database.retiredAt !== null && (
         <Alert color="gray" title="Retired">
           Retired on {formatInstant(database.retiredAt)}. It accepts no change
           and no new request; its history stays for the audit trail.
@@ -191,6 +191,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function formatInstant(instant: string | null): string {
-  return instant === null ? "" : new Date(instant).toLocaleString();
+function formatInstant(instant: string): string {
+  return new Date(instant).toLocaleString();
 }

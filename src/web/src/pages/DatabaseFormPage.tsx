@@ -62,16 +62,24 @@ const fields = [
 export function DatabaseFormPage() {
   const { id } = useParams();
   const { isInventoryAdministrator } = useSession();
-  const database = useQuery({
-    queryKey: ["database", id],
-    queryFn: () => getDatabase(id ?? ""),
-    enabled: id !== undefined,
-  });
 
   if (!isInventoryAdministrator) {
     return <Navigate to="/databases" replace />;
   }
-  if (id !== undefined && database.isPending) {
+  return id === undefined ? (
+    <DatabaseForm existing={undefined} />
+  ) : (
+    <EditDatabaseForm id={id} />
+  );
+}
+
+function EditDatabaseForm({ id }: { id: string }) {
+  const database = useQuery({
+    queryKey: ["database", id],
+    queryFn: () => getDatabase(id),
+  });
+
+  if (database.isPending) {
     return <Loader aria-label="Loading the database" />;
   }
   if (database.isError) {
@@ -208,7 +216,8 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
             allowDeselect={false}
             {...form.getInputProps("engine")}
             onChange={(value) => {
-              const engine = (value ?? "postgresql") as DatabaseEngine;
+              // allowDeselect is off: the value is always one of the engines.
+              const engine = value as DatabaseEngine;
               form.setFieldValue("engine", engine);
               form.setFieldValue("port", defaultPorts[engine]);
             }}

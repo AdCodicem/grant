@@ -131,3 +131,68 @@ describe("DatabaseFormPage", () => {
     });
   });
 });
+
+describe("DatabaseFormPage edge paths", () => {
+  it("refuses a port out of range and sends a named secret", async () => {
+    const { requests } = renderApp("/databases/new", administrator, [
+      ({ method }) =>
+        method === "POST" ? { status: 201, body: { id: sales.id } } : undefined,
+    ]);
+
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Name" }),
+      "Sales",
+    );
+    await choose("Environment", "production");
+    await userEvent.type(screen.getByRole("textbox", { name: "Host" }), "db");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Catalog" }),
+      "sales",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Connection secret" }),
+      " sales-production ",
+    );
+    const port = screen.getByRole("textbox", { name: "Port" });
+    await userEvent.clear(port);
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+    expect(
+      await screen.findByText("A port is between 1 and 65535."),
+    ).toBeInTheDocument();
+
+    await userEvent.type(port, "5432");
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    await waitFor(() => {
+      const post = requests.find((request) => request.method === "POST");
+      expect(post?.body).toMatchObject({
+        connectionSecret: "sales-production",
+        port: 5432,
+      });
+    });
+  });
+
+  it("shows a failed edit, and a network failure", async () => {
+    let calls = 0;
+    renderApp(`/databases/${sales.id}/edit`, administrator, [
+      ({ method }) => {
+        if (method !== "PUT") {
+          return undefined;
+        }
+        calls += 1;
+        if (calls === 1) {
+          return { status: 409, body: { title: "Database retired" } };
+        }
+        throw new TypeError("Failed to fetch");
+      },
+    ]);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("The database was not saved"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Failed to fetch")).toBeInTheDocument();
+  });
+});

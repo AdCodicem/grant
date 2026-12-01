@@ -31,7 +31,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/main.tsx"],
+      // browser.ts only hands a URL to window.location, which jsdom cannot follow.
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**",
+        "src/main.tsx",
+        "src/browser.ts",
+      ],
       // lcov for Codecov, json-summary for the CI job summary.
       reporter: ["text", "lcov", "json-summary"],
       reportsDirectory: "coverage",

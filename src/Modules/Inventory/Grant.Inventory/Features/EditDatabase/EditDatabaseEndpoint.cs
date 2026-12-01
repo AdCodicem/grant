@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Features.RegisterDatabase;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -17,13 +18,15 @@ namespace Grant.Inventory.Features.EditDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, or <see langword="null"/>.</param>
 public sealed record EditDatabaseRequest(
     DatabaseName Name,
     EnvironmentName Environment,
     DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
-    CatalogName Catalog);
+    CatalogName Catalog,
+    SecretName? ConnectionSecret);
 
 internal static class EditDatabaseEndpoint
 {
@@ -39,7 +42,7 @@ internal static class EditDatabaseEndpoint
         ISender sender,
         CancellationToken cancellationToken)
         => await sender.Send(
-                new EditDatabase(id, request.Name, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog),
+                new EditDatabase(id, request.Name, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, request.ConnectionSecret),
                 cancellationToken) switch
         {
             DatabaseEdited => TypedResults.NoContent(),

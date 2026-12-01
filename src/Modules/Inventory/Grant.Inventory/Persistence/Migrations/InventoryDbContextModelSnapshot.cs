@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130211802_RetiredDatabases";
+    public override string LastMigrationId => "20261130212310_ConnectionSecret";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -78,6 +78,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(128)
                     .HasColumnType("character varying(128)");
+
+                b.Property<string>("ConnectionSecret")
+                    .HasMaxLength(127)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(127)");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");

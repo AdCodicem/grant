@@ -62,7 +62,10 @@ public static class Extensions
             {
                 configuration.WriteTo.OpenTelemetry();
             }
-        });
+        },
+        // Each host keeps its own logger rather than the static Log.Logger, which the last host
+        // built would own for every host of the process (the integration tests start several).
+        preserveStaticLogger: true);
         return builder;
     }
 

@@ -2,6 +2,7 @@ using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,7 @@ public sealed record GetDatabase(DatabaseId Id, bool Administrator) : IQuery<Dat
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server; its name only.</param>
 /// <param name="Owners">Who answers for it.</param>
 /// <param name="RetiredAt">When it was retired, or <see langword="null"/> while it is governed.</param>
 /// <param name="CreatedBy">Who registered it.</param>
@@ -38,6 +40,7 @@ public sealed record DatabaseDetails(
     HostName Host,
     PortNumber Port,
     CatalogName Catalog,
+    SecretName? ConnectionSecret,
     OwnersPayload Owners,
     DateTimeOffset? RetiredAt,
     UserId CreatedBy,
@@ -64,6 +67,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
                 database.Host,
                 database.Port,
                 database.Catalog,
+                database.ConnectionSecret,
                 new OwnersPayload(database.OwnerUsers, database.OwnerGroups),
                 database.RetiredAt,
                 database.CreatedBy,

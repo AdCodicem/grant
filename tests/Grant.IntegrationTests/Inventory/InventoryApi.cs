@@ -22,6 +22,7 @@ internal static class InventoryApi
                 ["host"] = "sales-db.internal.example",
                 ["port"] = 5432,
                 ["catalog"] = "sales",
+                ["connectionSecret"] = "sales-production",
                 ["owners"] = new { users = new[] { "carol" }, groups = new[] { "sales-dba" } },
             },
             change);
@@ -38,6 +39,7 @@ internal static class InventoryApi
                 ["host"] = "sales-db.staging.example",
                 ["port"] = 1433,
                 ["catalog"] = "sales",
+                ["connectionSecret"] = null,
                 ["owners"] = new { users = Array.Empty<string>(), groups = Array.Empty<string>() },
             },
             change);

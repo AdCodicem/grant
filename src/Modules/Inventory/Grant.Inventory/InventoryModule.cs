@@ -1,4 +1,6 @@
+using Grant.Inventory.Connectivity;
 using Grant.Inventory.Features.ChangeOwners;
+using Grant.Inventory.Features.CheckConnection;
 using Grant.Inventory.Features.DefineEnvironment;
 using Grant.Inventory.Features.EditDatabase;
 using Grant.Inventory.Features.GetDatabase;
@@ -43,10 +45,15 @@ public static class InventoryModule
         return services;
     }
 
-    /// <summary>Registers the module: data access and authorization policies. Handlers are found by Mediator.</summary>
+    /// <summary>
+    /// Registers the module: data access, connection checkers and authorization policies. Handlers
+    /// are found by Mediator; the host registers an <see cref="SharedKernel.Secrets.IConnectionSecretStore"/>.
+    /// </summary>
     public static IServiceCollection AddInventoryModule(this IServiceCollection services)
     {
         services.AddInventoryData();
+        services.AddSingleton<IConnectionChecker, PostgreSqlConnectionChecker>();
+        services.AddSingleton<IConnectionChecker, SqlServerConnectionChecker>();
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadPolicy, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(WritePolicy, policy => policy.RequireRole(AdministratorRole));
@@ -63,6 +70,7 @@ public static class InventoryModule
         group.MapEditDatabase();
         group.MapChangeOwners();
         group.MapRetireDatabase();
+        group.MapCheckConnection();
         group.MapDefineEnvironment();
         group.MapListEnvironments();
         return api;

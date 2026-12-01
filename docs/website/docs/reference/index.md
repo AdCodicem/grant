@@ -22,6 +22,7 @@ an interactive reference at `/scalar`.
 | `PUT` | `/api/inventory/databases/{id}` | `grant-inventory-admin` role | Changes a database's attributes, all but its engine |
 | `PUT` | `/api/inventory/databases/{id}/owners` | `grant-inventory-admin` role | Replaces a database's owners |
 | `POST` | `/api/inventory/databases/{id}/retire` | `grant-inventory-admin` role | Retires a database |
+| `POST` | `/api/inventory/databases/{id}/connection-check` | `grant-inventory-admin` role | Checks Grant's connection to the database's server |
 
 Enumerations travel as lowercase names:
 
@@ -48,6 +49,25 @@ same host, port and catalog can be registered again. Inventory administrators
 see every database; other users see the databases they could request, governed
 and owned, and get a `404` for the others. A change that races another answers
 `409`: read the database again, then retry.
+
+A database names the secret that holds Grant's privileged credential for its
+server (`"connectionSecret": "sales-production"`, a lowercase slug, or `null`),
+never the credential. Registration and edits carry the member explicitly. The
+connection check answers `{ "outcome", "serverVersion", "checkedAt" }`, where
+the outcome is one of:
+
+| Outcome | Means |
+| --- | --- |
+| `succeeded` | Grant reached the server, signed in, opened the catalog and found a supported engine (PostgreSQL 15 or later, SQL Server 2017 or later, Azure SQL) |
+| `secret-not-configured` | The database names no secret |
+| `secret-missing` | Grant's configuration holds no credential under that name |
+| `unreachable` | No server answered at the host and port in time, or TLS failed |
+| `authentication-failed` | The server refused the credential |
+| `catalog-unavailable` | The catalog does not exist, or the account may not open it |
+| `unsupported-server` | Another engine, or a version Grant does not support |
+| `failed` | Anything else; Grant's logs say more |
+
+The server's own error never reaches the browser.
 
 ## Session (backend for frontend)
 

@@ -7,6 +7,7 @@ using Grant.Host.Authentication;
 using Grant.Inventory;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Modules;
+using Grant.SharedKernel.Secrets;
 using Grant.SharedKernel.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Scalar.AspNetCore;
@@ -20,6 +21,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 builder.Services.AddScoped<AuditInterceptor>();
+// Grant's privileged credentials for the governed servers, from configuration until M10.
+builder.Services.AddSingleton<IConnectionSecretStore, ConfigurationConnectionSecretStore>();
 builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
 builder.Services.AddProblemDetails();

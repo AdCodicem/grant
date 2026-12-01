@@ -2,6 +2,7 @@ using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Features.RegisterDatabase;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -16,6 +17,7 @@ namespace Grant.Inventory.Features.EditDatabase;
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
+/// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, or <see langword="null"/>.</param>
 public sealed record EditDatabase(
     DatabaseId Id,
     DatabaseName Name,
@@ -23,7 +25,8 @@ public sealed record EditDatabase(
     DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
-    CatalogName Catalog) : ICommand<EditDatabaseOutcome>;
+    CatalogName Catalog,
+    SecretName? ConnectionSecret) : ICommand<EditDatabaseOutcome>;
 
 /// <summary>The database's attributes were changed.</summary>
 public sealed record DatabaseEdited;
@@ -63,7 +66,7 @@ public sealed class EditDatabaseHandler(InventoryDbContext db) : ICommandHandler
             return new EnvironmentNotDefined(command.Environment);
         }
 
-        database.Edit(command.Name, command.Environment, command.Hosting, command.Host, command.Port, command.Catalog);
+        database.Edit(command.Name, command.Environment, command.Hosting, command.Host, command.Port, command.Catalog, command.ConnectionSecret);
         try
         {
             return await db.TrySaveAsync(cancellationToken) ? new DatabaseEdited() : new DatabaseChangedConcurrently();

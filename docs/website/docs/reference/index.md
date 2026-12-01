@@ -40,19 +40,6 @@ groups, as the identity provider's groups claim names them:
 sets them (empty lists for none yet); at most 50 of each. Owners approve
 requests for the database; a database without an owner cannot be requested.
 
-Enumerations travel as lowercase names:
-
-| Field | Values |
-| --- | --- |
-| `engine` | `postgresql`, `sqlserver` |
-| `kind`, `environmentKind` | `production`, `non-production` |
-| `hosting` | `self-managed`, `amazon-rds`, `azure`, `cloud-sql` |
-
-An environment's slug is free (`production`, `staging-eu`); its kind is what
-approval rules and policies key on. A database belongs to a defined
-environment and takes its kind from it: reclassifying an environment
-reclassifies its databases.
-
 ## Session (backend for frontend)
 
 | Method | Route | Does |

@@ -77,6 +77,7 @@ internal static class BffAuthentication
                 options.Scope.Add("profile");
                 options.TokenValidationParameters.NameClaimType = BffClaims.Name;
                 options.TokenValidationParameters.RoleClaimType = BffClaims.Roles;
+                options.Events.OnRedirectToIdentityProviderForSignOut = AnswerSignOutLocation;
             });
 
         return builder;
@@ -97,7 +98,7 @@ internal static class BffAuthentication
                 new AuthenticationProperties { RedirectUri = "/" },
                 [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
             .AddEndpointFilter<CsrfHeaderFilter>()
-            .WithSummary("Ends the session here and at the provider.");
+            .WithSummary("Ends the session here; answers the provider's end-session URL, for the browser to go to.");
 
         bff.MapGet("/user", (HttpContext context, IOptions<OidcSettings> settings) => context.User.Identity?.IsAuthenticated == true
                 ? Results.Ok(new SessionUser(
@@ -112,6 +113,21 @@ internal static class BffAuthentication
         return endpoints;
     }
 
+    // The SPA calls /bff/logout with fetch (it carries X-CSRF), and fetch cannot follow a
+    // redirect to the provider's origin: answer the end-session URL instead, and the SPA
+    // navigates to it. The session cookie is already deleted by then.
+    private static Task AnswerSignOutLocation(RedirectContext context)
+    {
+        if (context.Request.Headers[CsrfHeaderFilter.HeaderName] != "1")
+        {
+            return Task.CompletedTask;
+        }
+
+        context.HandleResponse();
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        return context.Response.WriteAsJsonAsync(new SignOutLocation(context.ProtocolMessage.CreateLogoutRequestUrl()));
+    }
+
     // Only a local path: an absolute URL here would make the login an open redirect.
     private static string LocalUrlOrRoot(string? returnUrl)
         => returnUrl is { Length: > 0 } && returnUrl[0] == '/' && !returnUrl.StartsWith("//", StringComparison.Ordinal)
@@ -119,6 +135,10 @@ internal static class BffAuthentication
             ? returnUrl
             : "/";
 }
+
+/// <summary>Where the browser goes to end the session at the provider.</summary>
+/// <param name="Location">The provider's end-session URL.</param>
+internal sealed record SignOutLocation(string Location);
 
 /// <summary>The signed-in user, as the SPA sees it.</summary>
 /// <param name="Subject">The OIDC subject.</param>

@@ -36,4 +36,29 @@ public sealed class SessionEndpointsTests(GrantApiFactory api) : IClassFixture<G
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Logout_should_answer_the_provider_end_session_url_and_delete_the_cookie()
+    {
+        using var client = api.CreateClient("bob");
+
+        var response = await client.PostAsync("/bff/logout", content: null, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        body.GetProperty("location").GetString().Should().StartWith(GrantApiFactory.EndSessionEndpoint + "?")
+            .And.Contain("post_logout_redirect_uri=");
+        response.Headers.GetValues("Set-Cookie").Should().Contain(cookie => cookie.StartsWith("__Host-grant=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Logout_should_return_bad_request_when_the_anti_forgery_header_is_missing()
+    {
+        using var client = api.CreateClient("bob");
+        client.DefaultRequestHeaders.Remove("X-CSRF");
+
+        var response = await client.PostAsync("/bff/logout", content: null, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }

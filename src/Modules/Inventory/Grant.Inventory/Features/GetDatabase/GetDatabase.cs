@@ -16,6 +16,8 @@ public sealed record GetDatabase(DatabaseId Id) : IQuery<DatabaseDetails?>;
 /// <param name="Name">The display name.</param>
 /// <param name="Engine">The engine.</param>
 /// <param name="Environment">The environment.</param>
+/// <param name="EnvironmentKind">The environment's kind.</param>
+/// <param name="Hosting">Who runs the server.</param>
 /// <param name="Host">The server's DNS name or IP address.</param>
 /// <param name="Port">The server's port.</param>
 /// <param name="Catalog">The database's name on its server.</param>
@@ -28,6 +30,8 @@ public sealed record DatabaseDetails(
     DatabaseName Name,
     DatabaseEngine Engine,
     EnvironmentName Environment,
+    EnvironmentKind EnvironmentKind,
+    DatabaseHosting Hosting,
     HostName Host,
     PortNumber Port,
     CatalogName Catalog,
@@ -44,11 +48,13 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
         => await db.Databases
             .AsNoTracking()
             .Where(database => database.Id == query.Id)
-            .Select(database => new DatabaseDetails(
+            .Join(db.Environments, database => database.Environment, environment => environment.Name, (database, environment) => new DatabaseDetails(
                 database.Id,
                 database.Name,
                 database.Engine,
                 database.Environment,
+                environment.Kind,
+                database.Hosting,
                 database.Host,
                 database.Port,
                 database.Catalog,

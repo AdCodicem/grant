@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130135357_InitialInventory";
+    public override string LastMigrationId => "20261130210522_EnvironmentKindAndHosting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,47 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Grant.Inventory.Domain.DeploymentEnvironment", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ModifiedBy")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Name");
+
+                b.ToTable("environments", "inventory");
+            });
 
         modelBuilder.Entity("Grant.Inventory.Domain.ManagedDatabase", b =>
             {
@@ -64,6 +105,11 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .IsUnicode(false)
                     .HasColumnType("character varying(253)");
 
+                b.Property<string>("Hosting")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<DateTimeOffset>("ModifiedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -95,6 +141,15 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("databases", "inventory");
+            });
+
+        modelBuilder.Entity("Grant.Inventory.Domain.ManagedDatabase", b =>
+            {
+                b.HasOne("Grant.Inventory.Domain.DeploymentEnvironment", null)
+                    .WithMany()
+                    .HasForeignKey("Environment")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

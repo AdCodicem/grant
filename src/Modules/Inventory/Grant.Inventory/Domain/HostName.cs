@@ -9,8 +9,11 @@ namespace Grant.Inventory.Domain;
 public readonly partial struct HostName
     : IValueObjectNormalizer<string>, IValueObjectPatternValidator, IValueObjectExample<HostName>
 {
-    /// <summary>Letters, digits, dots, hyphens and colons: a DNS name, an IPv4 or an IPv6 address.</summary>
-    [GeneratedRegex("^[a-z0-9]([a-z0-9.:-]*[a-z0-9])?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    /// <summary>
+    /// A DNS name or an IPv4 address (letters, digits, dots and hyphens), or an IPv6 address
+    /// (hexadecimal digits, dots and at least two colons, so <c>::1</c> and <c>fd00::</c> too).
+    /// </summary>
+    [GeneratedRegex("^(?:[a-z0-9]([a-z0-9.-]*[a-z0-9])?|[0-9a-f.]*(?::[0-9a-f.]*){2,})$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     public static partial Regex Pattern { get; }
 
     /// <inheritdoc />

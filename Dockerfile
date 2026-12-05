@@ -4,7 +4,7 @@
 # are pinned by digest; Renovate keeps tags and digests current.
 
 # --- The SPA: static files only, served by the host from wwwroot.
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS web
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS web
 WORKDIR /src/web
 COPY src/web/package.json src/web/pnpm-lock.yaml src/web/pnpm-workspace.yaml ./
 # pnpm at the version package.json pins (packageManager); Node.js 26 ships no corepack.
@@ -14,7 +14,7 @@ COPY src/web/ ./
 RUN pnpm run build
 
 # --- The host: restored from the project files first, so the layer is cached.
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 WORKDIR /src
 COPY .editorconfig global.json nuget.config Directory.Build.props Directory.Packages.props ./
 COPY src/Grant.Host/Grant.Host.csproj src/Grant.Host/
@@ -35,7 +35,7 @@ RUN dotnet publish src/Grant.Host/Grant.Host.csproj --configuration Release --no
     --output /app -p:Version=$VERSION -p:UseAppHost=false
 
 # --- Runtime: chiseled Ubuntu, no shell or package manager, non-root user.
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled@sha256:045ba65412b8edcc2f70a779163bf4353d450f72535a0dddf6188d6d945bfaef AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled@sha256:d65614f569196c51b093c6ca79cd15c05ca048ab3b7308add972d04b225500c8 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=web /src/web/dist ./wwwroot

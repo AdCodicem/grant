@@ -363,7 +363,7 @@ review), **Masking**. Price is for about 20 users and 10 databases.
 | Tool | Engines | Access path | Credentials | Records | Policies | Editor | Schema | Masking | Deployment | License | Price | Segment | Sources |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Apono (1Password) | PG MY OR, RDS, Aurora, Cloud SQL; MS unknown | Request, approval, JIT, auto-revoke | Dynamic, mechanism unknown | Grants; statements unknown | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | SaaS plus connector (**Assumption**) | Commercial | Quote; now 1Password Enterprise | Enterprise | [AP1], [AP2], [AP3] |
-| Opal | PG MY on RDS, Aurora, Cloud SQL, Azure SQL | Slack request, JIT, expiry | RDS IAM identity | Grants | No (**Assumption**) | No, third-party clients | No (**Assumption**) | No (**Assumption**) | SaaS (**Assumption**) | Commercial (**Assumption**) | Quote | Mid-market to enterprise (**Assumption**) | [O1], [O2] |
+| Opal | PG MY on RDS, Aurora, Cloud SQL, Azure SQL | Slack request, JIT, expiry | RDS IAM identity | Grants | No (**Assumption**) | No, third-party clients | No (**Assumption**) | No (**Assumption**) | SaaS (**Assumption**) | Commercial (**Assumption**) | Quote | Mid-market to enterprise (**Assumption**) | [O1], [O2], [O3] |
 | C1 (ConductorOne) | PG via `baton-postgresql` | Requests and reviews | Grants existing roles | Grants | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | SaaS; on-premises connectors | Commercial; connector Apache-2.0 | Quote by identities | Enterprise | [CO1], [CO2] |
 | P0 Security | Datastores, list unknown | JIT, optional approval | Dynamic database user, removed at expiry | Actions tied to users | Deny unauthorized actions, scope unknown | No (**Assumption**) | No (**Assumption**) | No (**Assumption**) | SaaS plus agent (**Assumption**) | Commercial (**Assumption**) | Quote; from $25 per month *(third party, unverified)* | Teams deploying AI agents | [P1], [P2], [P3] |
 | Sym | None native | Slack request, approval, time-bound | Delegated to IdP or target | Approvals only | No | No | No | No | unknown | Commercial | Quote | Startups (**Assumption**) | [SY1], [SY2] |
@@ -660,7 +660,7 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 - [H3] Hoop.dev pricing (re-checked): <https://hoop.dev/pricing>
 - [J1] JumpServer: <https://www.jumpserver.com/>
 - [J2] JumpServer pricing: <https://www.jumpserver.com/pricing>
-- [J3] JumpServer command filters *(search excerpt)*: <https://en-docs.jumpserver.org/guide/admin/permission/cmd_acls>
+- [J3] JumpServer command filters *(search excerpt; archived copy of 2024-10-14, the documentation host no longer answers)*: <https://web.archive.org/web/20241014141851/https://en-docs.jumpserver.org/guide/admin/permission/cmd_acls/>
 - [F1] Formal: <https://www.formal.ai/>
 - [CY1] Varonis acquires Cyral (re-checked) *(search excerpt)*: <https://www.nasdaq.com/press-release/varonis-acquires-cyral-reinvent-database-activity-monitoring-2025-03-17>
 - [CY2] Varonis Cyral page (re-checked): <https://www.varonis.com/cyral>
@@ -675,8 +675,9 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 - [AP1] Apono pricing, redirects to 1Password Enterprise: <https://www.apono.io/pricing/>
 - [AP2] 1Password acquires Apono (re-checked) *(search excerpt)*: <https://1password.com/press/2026/june/1password-acquires-apono>
 - [AP3] Apono PostgreSQL integration *(search excerpt)*: <https://www.apono.io/integrations/postgres>
-- [O1] Opal PostgreSQL integration *(search excerpt)*: <https://opal.dev/integration/postgres>
-- [O2] Opal pricing on Toolradar *(search excerpt, third party)*: <https://toolradar.com/tools/opal-security/pricing>
+- [O1] Opal PostgreSQL integration *(search excerpt; archived copy of 2024-11-08, the page is gone)*: <https://web.archive.org/web/20241108040943/https://opal.dev/integration/postgres>
+- [O2] Opal pricing: a demo request, no published price (re-read on 2026-12-01; replaces a third-party page that is gone): <https://www.opal.dev/pricing>
+- [O3] Opal documentation, adding RDS databases with RDS IAM database authentication for temporary access (re-read on 2026-12-01; Cloud SQL and Azure databases have pages of their own): <https://docs.opal.dev/integrations/adding-an-rds-database>
 - [CO1] C1 pricing: <https://www.c1.ai/pricing/>
 - [CO2] `baton-postgresql`: <https://github.com/ConductorOne/baton-postgresql>
 - [P1] P0 Security: <https://p0.dev/>
@@ -698,7 +699,7 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 - [IN1] Infisical dynamic secrets: <https://infisical.com/docs/documentation/platform/dynamic-secrets/overview>
 - [IN2] Infisical pricing: <https://infisical.com/pricing>
 - [IN3] Infisical PAM: <https://infisical.com/docs/documentation/platform/pam/overview>
-- [IN4] Infisical PAM web access to PostgreSQL *(search excerpt)*: <https://infisical.com/docs/documentation/platform/pam/product-reference/web-access/postgresql>
+- [IN4] Infisical PAM, connecting to an account from the browser (PostgreSQL among the engines with a table browser and SQL editor; re-read on 2026-12-01, the former web access page is gone): <https://infisical.com/docs/documentation/platform/pam/accounts/connect>
 - [AW1] RDS IAM database authentication: <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html>
 - [MS1] Entra authentication for Azure SQL: <https://learn.microsoft.com/azure/azure-sql/database/authentication-aad-overview>
 - [MS2] Entra authentication for Azure Database for PostgreSQL: <https://learn.microsoft.com/azure/postgresql/security/security-entra-concepts>
@@ -800,7 +801,7 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 [H3]: https://hoop.dev/pricing
 [J1]: https://www.jumpserver.com/
 [J2]: https://www.jumpserver.com/pricing
-[J3]: https://en-docs.jumpserver.org/guide/admin/permission/cmd_acls
+[J3]: https://web.archive.org/web/20241014141851/https://en-docs.jumpserver.org/guide/admin/permission/cmd_acls/
 [F1]: https://www.formal.ai/
 [CY1]: https://www.nasdaq.com/press-release/varonis-acquires-cyral-reinvent-database-activity-monitoring-2025-03-17
 [CY2]: https://www.varonis.com/cyral
@@ -812,8 +813,9 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 [AP1]: https://www.apono.io/pricing/
 [AP2]: https://1password.com/press/2026/june/1password-acquires-apono
 [AP3]: https://www.apono.io/integrations/postgres
-[O1]: https://opal.dev/integration/postgres
-[O2]: https://toolradar.com/tools/opal-security/pricing
+[O1]: https://web.archive.org/web/20241108040943/https://opal.dev/integration/postgres
+[O2]: https://www.opal.dev/pricing
+[O3]: https://docs.opal.dev/integrations/adding-an-rds-database
 [CO1]: https://www.c1.ai/pricing/
 [CO2]: https://github.com/ConductorOne/baton-postgresql
 [P1]: https://p0.dev/
@@ -832,7 +834,7 @@ All read 2026-11-30. *(search excerpt)*: read only as a search-engine excerpt.
 [IN1]: https://infisical.com/docs/documentation/platform/dynamic-secrets/overview
 [IN2]: https://infisical.com/pricing
 [IN3]: https://infisical.com/docs/documentation/platform/pam/overview
-[IN4]: https://infisical.com/docs/documentation/platform/pam/product-reference/web-access/postgresql
+[IN4]: https://infisical.com/docs/documentation/platform/pam/accounts/connect
 [AW1]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html
 [MS1]: https://learn.microsoft.com/azure/azure-sql/database/authentication-aad-overview
 [MS2]: https://learn.microsoft.com/azure/postgresql/security/security-entra-concepts

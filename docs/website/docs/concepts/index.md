@@ -2,13 +2,13 @@
 
 Why Grant works the way it does.
 
-## The browser never holds a token
+## No script in the page can read a token
 
 Grant's web host is a *backend for frontend*: it signs users in with OpenID
-Connect, keeps the tokens server side, and gives the browser a session cookie
-that scripts cannot read (`HttpOnly`) and other sites cannot send
-(`SameSite=Strict`). A stolen script in the page cannot steal a token that is
-not there.
+Connect and keeps the tokens encrypted inside a session cookie that only the
+host can decrypt, that scripts cannot read (`HttpOnly`) and that other sites
+cannot send (`SameSite=Strict`). A stolen script in the page finds no token it
+could use.
 
 ## Every change has an author
 

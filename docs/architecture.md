@@ -18,8 +18,10 @@ src/
   Grant.AppHost/              Aspire, local development only: PostgreSQL, Keycloak, sample
                               target databases, the host and the SPA
   Grant.ServiceDefaults/      Telemetry (OpenTelemetry, Serilog over OTLP), health checks, resilience
-  Shared/Grant.SharedKernel/  What every module shares: UserId, audit fields and their
-                              interceptor, the module database abstraction
+  Shared/Grant.SharedKernel/  What every module shares: UserId and GroupName, audit fields
+                              and their interceptor, the module database abstraction,
+                              SecretName and the connection secret store (configuration
+                              until M10), the enums' wire names
   Modules/<Module>/
     Grant.<Module>/           Domain, Persistence, Features/<UseCase>/, <Module>Module.cs
     Grant.<Module>.Contracts/ What other modules may reference: identifiers, enums, messages

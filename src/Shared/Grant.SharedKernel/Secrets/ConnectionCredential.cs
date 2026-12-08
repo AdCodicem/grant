@@ -11,7 +11,7 @@ public sealed class ConnectionCredential
     /// <param name="password">Its password.</param>
     /// <param name="trustServerCertificate">
     /// Whether to accept a server certificate that is not validated (a development server with a
-    /// self-signed certificate); on PostgreSQL it also allows a connection without TLS.
+    /// self-signed certificate); the connection is still encrypted.
     /// </param>
     public ConnectionCredential(string username, string password, bool trustServerCertificate)
     {

@@ -28,7 +28,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterPostgreSqlAsync(client, "pg-ok");
-        Secret("pg-ok", TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
+        Secret("pg-ok", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
 
         var result = await CheckAsync(client, database);
 
@@ -42,7 +42,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterSqlServerAsync(client, "mssql-ok");
-        Secret("mssql-ok", TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
+        Secret("mssql-ok", targets.SqlServerEndpoint, TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
 
         var result = await CheckAsync(client, database);
 
@@ -57,7 +57,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
         var database = await InventoryApi.RegisterAsync(
             client,
             Payload("sqlserver", "localhost", targets.SqlServerPort, TargetDatabases.SqlServerCatalog, "mssql-localhost"));
-        Secret("mssql-localhost", TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
+        Secret("mssql-localhost", $"localhost:{targets.SqlServerPort}", TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
 
         var result = await CheckAsync(client, database);
 
@@ -69,7 +69,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterPostgreSqlAsync(client, "pg-wrong");
-        Secret("pg-wrong", TargetDatabases.PostgreSqlUsername, "Wrong-password-1");
+        Secret("pg-wrong", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, "Wrong-password-1");
 
         var result = await CheckAsync(client, database);
 
@@ -82,7 +82,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterSqlServerAsync(client, "mssql-wrong");
-        Secret("mssql-wrong", TargetDatabases.SqlServerUsername, "Wrong-password-1");
+        Secret("mssql-wrong", targets.SqlServerEndpoint, TargetDatabases.SqlServerUsername, "Wrong-password-1");
 
         var result = await CheckAsync(client, database);
 
@@ -94,7 +94,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterPostgreSqlAsync(client, "pg-catalog", catalog: "missing");
-        Secret("pg-catalog", TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
+        Secret("pg-catalog", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
 
         var result = await CheckAsync(client, database);
 
@@ -106,7 +106,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterSqlServerAsync(client, "mssql-catalog", catalog: "missing");
-        Secret("mssql-catalog", TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
+        Secret("mssql-catalog", targets.SqlServerEndpoint, TargetDatabases.SqlServerUsername, targets.SqlServerPassword);
 
         var result = await CheckAsync(client, database);
 
@@ -118,7 +118,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, Payload("postgresql", "127.0.0.1", 1, "sales", "nowhere"));
-        Secret("nowhere", "grant", "Any-password-1");
+        Secret("nowhere", "127.0.0.1:1", "grant", "Any-password-1");
 
         var result = await CheckAsync(client, database);
 
@@ -126,15 +126,74 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     }
 
     [Fact]
-    public async Task CheckConnection_should_require_tls_unless_the_secret_trusts_the_server()
+    public async Task CheckConnection_should_validate_the_certificate_unless_the_secret_trusts_the_server()
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterPostgreSqlAsync(client, "pg-tls");
-        Secret("pg-tls", TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword, trustServerCertificate: false);
+        Secret("pg-tls", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword, trustServerCertificate: false);
 
         var result = await CheckAsync(client, database);
 
-        result.GetProperty("outcome").GetString().Should().NotBe("succeeded");
+        result.GetProperty("outcome").GetString().Should().Be("unreachable");
+    }
+
+    [Theory]
+    [InlineData("other-host")]
+    [InlineData("other-port")]
+    [InlineData("no-server")]
+    public async Task CheckConnection_should_refuse_a_secret_that_does_not_name_the_server(string binding)
+    {
+        using var client = api.CreateClient(Admin, AdminRole);
+        var secret = $"pg-{binding}";
+        var database = await RegisterPostgreSqlAsync(client, secret);
+        string? server = binding switch
+        {
+            "other-host" => $"db.example.com:{targets.PostgreSqlPort}",
+            "other-port" => $"{targets.PostgreSqlHost}:{(targets.PostgreSqlPort == 5432 ? 5433 : 5432)}",
+            _ => null,
+        };
+        Secret(secret, server, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
+
+        var result = await CheckAsync(client, database);
+
+        result.GetProperty("outcome").GetString().Should().Be("secret-not-allowed");
+        result.GetProperty("serverVersion").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task CheckConnection_should_never_send_a_secret_to_a_server_it_does_not_name()
+    {
+        // The review's attack: an administrator points a database at a server of their own and
+        // names the secret of a real one.
+        await using var impostor = FakePostgreSqlServer.AskingForPassword(FakePostgreSqlServer.PasswordRequest.Cleartext);
+        using var client = api.CreateClient(Admin, AdminRole);
+        var database = await InventoryApi.RegisterAsync(
+            client,
+            Payload("postgresql", "127.0.0.1", impostor.Port, TargetDatabases.PostgreSqlCatalog, "pg-bound"));
+        Secret("pg-bound", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
+
+        var result = await CheckAsync(client, database);
+
+        result.GetProperty("outcome").GetString().Should().Be("secret-not-allowed");
+        impostor.Connections.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CheckConnection_should_send_no_password_to_a_server_that_asks_for_it_in_clear()
+    {
+        await using var impostor = FakePostgreSqlServer.AskingForPassword(FakePostgreSqlServer.PasswordRequest.Cleartext);
+        using var client = api.CreateClient(Admin, AdminRole);
+        var database = await InventoryApi.RegisterAsync(
+            client,
+            Payload("postgresql", "127.0.0.1", impostor.Port, TargetDatabases.PostgreSqlCatalog, "pg-cleartext"));
+        var password = $"Never-Sent-{Guid.NewGuid():N}";
+        Secret("pg-cleartext", $"127.0.0.1:{impostor.Port}", TargetDatabases.PostgreSqlUsername, password);
+
+        var result = await CheckAsync(client, database);
+
+        result.GetProperty("outcome").GetString().Should().Be("unsupported-server");
+        impostor.StartupReceived.Should().BeTrue();
+        impostor.ReceivedPassword.Should().BeNull();
     }
 
     [Fact]
@@ -203,10 +262,10 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var succeeding = await RegisterPostgreSqlAsync(client, "pg-leak");
-        Secret("pg-leak", TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
+        Secret("pg-leak", targets.PostgreSqlEndpoint, TargetDatabases.PostgreSqlUsername, targets.PostgreSqlPassword);
         var failing = await RegisterSqlServerAsync(client, "mssql-leak");
         const string wrongPassword = "Never-Echoed-9d41c";
-        Secret("mssql-leak", TargetDatabases.SqlServerUsername, wrongPassword);
+        Secret("mssql-leak", targets.SqlServerEndpoint, TargetDatabases.SqlServerUsername, wrongPassword);
 
         var responses = new List<string>();
         foreach (var database in new[] { succeeding, failing })
@@ -228,8 +287,13 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
         CapturedLogs.Shared.Events.Should().Contain(log => log.Contains("connection check", StringComparison.Ordinal));
     }
 
-    private void Secret(string name, string username, string password, bool trustServerCertificate = true)
+    private void Secret(string name, string? server, string username, string password, bool trustServerCertificate = true)
     {
+        if (server is not null)
+        {
+            api.SetSetting($"ConnectionSecrets:{name}:Hosts:0", server);
+        }
+
         api.SetSetting($"ConnectionSecrets:{name}:Username", username);
         api.SetSetting($"ConnectionSecrets:{name}:Password", password);
         api.SetSetting($"ConnectionSecrets:{name}:TrustServerCertificate", trustServerCertificate ? "true" : "false");

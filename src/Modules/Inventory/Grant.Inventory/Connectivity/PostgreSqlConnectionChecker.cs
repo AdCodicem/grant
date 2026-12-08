@@ -25,8 +25,13 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
             Database = target.Catalog.Value,
             Username = target.Credential.Username,
             Password = target.Credential.Password,
-            // Validate the server's certificate unless the secret says this server cannot be.
-            SslMode = target.Credential.TrustServerCertificate ? SslMode.Prefer : SslMode.VerifyFull,
+            // Always encrypted, as on SQL Server; the certificate is validated unless the secret says
+            // this server's cannot be.
+            SslMode = target.Credential.TrustServerCertificate ? SslMode.Require : SslMode.VerifyFull,
+            // SCRAM only: no server, Grant's or an impostor, gets the password itself (cleartext or
+            // MD5). Channel binding, where the server offers it, ties the exchange to the TLS session.
+            RequireAuth = "ScramSHA256",
+            ChannelBinding = ChannelBinding.Prefer,
             Timeout = ConnectionCheckLimits.TimeoutSeconds,
             CommandTimeout = ConnectionCheckLimits.TimeoutSeconds,
             // A check opens one connection: no pool keeps the credential alive afterwards.
@@ -34,10 +39,16 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
             ApplicationName = "Grant connection check",
         };
 
+        // Npgsql reports a server that refuses TLS and a server that asks for a refused
+        // authentication alike; whether the TLS handshake began tells them apart.
+        var tlsStarted = false;
+        var opened = false;
         try
         {
             await using var connection = new NpgsqlConnection(builder.ConnectionString);
+            connection.SslClientAuthenticationOptionsCallback = _ => tlsStarted = true;
             await connection.OpenAsync(cancellationToken);
+            opened = true;
             await using var command = new NpgsqlCommand("SELECT current_setting('server_version_num'), current_setting('server_version'), version()", connection);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
@@ -50,14 +61,14 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
                 && versionNumber / 10000 >= MinimumMajorVersion;
             return new ConnectionProbe(supported ? ConnectionCheckOutcome.Succeeded : ConnectionCheckOutcome.UnsupportedServer, version);
         }
-        catch (Exception exception) when (Classify(exception) is { } outcome && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (Classify(exception, tlsStarted, opened) is { } outcome && !cancellationToken.IsCancellationRequested)
         {
             LogCheckFailed(logger, exception, target.DatabaseId, outcome);
             return new ConnectionProbe(outcome, null);
         }
     }
 
-    private static ConnectionCheckOutcome? Classify(Exception exception) => exception switch
+    private static ConnectionCheckOutcome? Classify(Exception exception, bool tlsStarted, bool opened) => exception switch
     {
         PostgresException { SqlState: PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification }
             => ConnectionCheckOutcome.AuthenticationFailed,
@@ -66,7 +77,12 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
         NpgsqlException { InnerException: SocketException or TimeoutException or IOException or System.Security.Authentication.AuthenticationException }
             => ConnectionCheckOutcome.Unreachable,
         NpgsqlException { IsTransient: true } => ConnectionCheckOutcome.Unreachable,
-        SocketException or TimeoutException => ConnectionCheckOutcome.Unreachable,
+        // Npgsql itself ended the handshake: before TLS, the server refused it; after, the server
+        // asked for an authentication other than SCRAM, or broke the protocol.
+        NpgsqlException { InnerException: null } and not PostgresException when !opened
+            => tlsStarted ? ConnectionCheckOutcome.UnsupportedServer : ConnectionCheckOutcome.Unreachable,
+        SocketException or TimeoutException or IOException or System.Security.Authentication.AuthenticationException
+            => ConnectionCheckOutcome.Unreachable,
         NpgsqlException or InvalidOperationException or FormatException => ConnectionCheckOutcome.Failed,
         _ => null,
     };

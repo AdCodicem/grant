@@ -2,6 +2,7 @@ using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;

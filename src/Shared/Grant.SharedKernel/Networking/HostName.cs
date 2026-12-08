@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using AdCodicem.ValueObjects;
 using AdCodicem.ValueObjects.Annotations;
 
-namespace Grant.Inventory.Domain;
+namespace Grant.SharedKernel.Networking;
 
 /// <summary>The DNS name or IP address of a database server.</summary>
 [ValueObject<string>(MaxLength = 253, Unicode = false, Description = "DNS name or IP address of the database server.")]

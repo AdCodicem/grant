@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 
 namespace Grant.UnitTests.Inventory;

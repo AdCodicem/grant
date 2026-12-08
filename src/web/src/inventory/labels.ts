@@ -43,9 +43,13 @@ export const outcomeLabels: Record<
     color: "orange",
     text: "Grant's configuration holds no credential under this secret name.",
   },
+  "secret-not-allowed": {
+    color: "orange",
+    text: "The secret does not name this host and port among its servers: Grant did not use it.",
+  },
   unreachable: {
     color: "red",
-    text: "No server answered at this host and port in time, or TLS failed.",
+    text: "No server answered at this host and port in time, or TLS failed (refused, or a certificate Grant could not validate).",
   },
   "authentication-failed": {
     color: "red",
@@ -57,7 +61,7 @@ export const outcomeLabels: Record<
   },
   "unsupported-server": {
     color: "orange",
-    text: "The server runs another engine, or a version Grant does not support.",
+    text: "The server runs another engine or a version Grant does not support, or asked Grant to sign in otherwise than with SCRAM.",
   },
   failed: { color: "red", text: "The check failed; Grant's logs say more." },
 };

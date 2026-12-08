@@ -131,7 +131,9 @@ touches what a claim rests on updates its evidence in the same pull request:
 - `src/Modules/<Module>/Grant.<Module>`: `Domain/`, `Persistence/` (DbContext,
   migrations), `Features/<UseCase>/` (command or query, handler, endpoint).
 - `src/Shared/Grant.SharedKernel`: `UserId`, `GroupName`, audit, module database
-  abstraction, `SecretName` and the connection secret store, enum wire names.
+  abstraction, `HostName`, `PortNumber` and `ServerEndpoint`, `SecretName` and
+  the connection secret store (which gives a credential only for the servers its
+  secret names), enum wire names.
 - `src/Grant.AppHost`: local stack only; `Realms/` holds the Keycloak realm.
 - `src/web`: React SPA (Vite); Vite proxies `/api`, `/bff` and the OIDC callbacks to the host.
 - `docs/architecture.md`: code layout and where a new feature goes;

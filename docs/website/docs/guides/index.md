@@ -16,7 +16,7 @@ that may change the schema, then start the image with:
 | `Authentication__Oidc__ClientId` | The client registered for Grant |
 | `Authentication__Oidc__ClientSecret` | Its secret, from your platform's secret store |
 | `Authentication__Oidc__GroupsClaim` | The ID token claim that lists the user's groups (default `groups`) |
-| `ConnectionSecrets__<name>__Hosts__0`, `__1`, ... | The servers the secret may be used against, one per entry: `host` (any port) or `host:port`, an IPv6 address as `[fd00::12]:5432`; or one comma-separated `ConnectionSecrets__<name>__Hosts`. Compared exactly with a database's host and port, case aside: no name is resolved, no wildcard expanded. A secret that names none is used nowhere |
+| `ConnectionSecrets__<name>__Hosts__0`, `__1`, ... | The servers the secret may be used against, one per entry: `host` (any port) or `host:port`, an IPv6 address in brackets (`[fd00::12]` or `[fd00::12]:5432`); or one comma-separated `ConnectionSecrets__<name>__Hosts`. Compared exactly with a database's host and port, case aside: no name is resolved, no wildcard expanded. A secret that names none is used nowhere |
 | `ConnectionSecrets__<name>__Username`, `__Password` | Grant's privileged account on a governed server, for the databases whose `connectionSecret` is `<name>` |
 | `ConnectionSecrets__<name>__TrustServerCertificate` | `true` to accept a certificate Grant cannot validate (a self-signed one); the connection is still encrypted; default `false` |
 

@@ -18,8 +18,9 @@ public sealed record AllowedServer(HostName Host, PortNumber? Port)
 
     /// <summary>
     /// Reads an entry: <c>db.example.com</c> or <c>10.0.0.12</c> (any port),
-    /// <c>db.example.com:5432</c>, an IPv6 address (<c>fd00::12</c>, any port) or an IPv6
-    /// address and a port (<c>[fd00::12]:5432</c>).
+    /// <c>db.example.com:5432</c>, an IPv6 address in brackets (<c>[fd00::12]</c>, any port) or an
+    /// IPv6 address in brackets and a port (<c>[fd00::12]:5432</c>). An IPv6 address without
+    /// brackets is refused: <c>fd00::12:5432</c> would read as another address.
     /// </summary>
     public static bool TryParse(string? entry, [NotNullWhen(true)] out AllowedServer? server)
     {
@@ -33,6 +34,7 @@ public sealed record AllowedServer(HostName Host, PortNumber? Port)
         ReadOnlySpan<char> host;
         ReadOnlySpan<char> port = default;
         var hasPort = false;
+        var colons = text.Count(':');
         if (text.StartsWith('['))
         {
             var close = text.IndexOf(']');
@@ -54,7 +56,12 @@ public sealed record AllowedServer(HostName Host, PortNumber? Port)
                 hasPort = true;
             }
         }
-        else if (text.Count(':') == 1)
+        else if (colons > 1)
+        {
+            // An IPv6 address without brackets: its last group would read as a port, or not.
+            return false;
+        }
+        else if (colons == 1)
         {
             var colon = text.IndexOf(':');
             host = text[..colon];
@@ -63,7 +70,7 @@ public sealed record AllowedServer(HostName Host, PortNumber? Port)
         }
         else
         {
-            // A name, an IPv4 address or an IPv6 address without brackets.
+            // A name or an IPv4 address.
             host = text;
         }
 

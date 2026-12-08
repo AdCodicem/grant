@@ -39,6 +39,9 @@ public sealed class FakePostgreSqlServer : IAsyncDisposable
 
         /// <summary>AuthenticationMD5Password.</summary>
         Md5 = 5,
+
+        /// <summary>AuthenticationKerberosV5, which no client supports any more.</summary>
+        KerberosV5 = 2,
     }
 
     /// <summary>The port it listens on.</summary>
@@ -144,7 +147,7 @@ public sealed class FakePostgreSqlServer : IAsyncDisposable
         // 'R', the length, the request's code and, for MD5, a salt.
         byte[] authentication = passwordRequest == PasswordRequest.Md5
             ? [(byte)'R', 0, 0, 0, 12, 0, 0, 0, 5, 1, 2, 3, 4]
-            : [(byte)'R', 0, 0, 0, 8, 0, 0, 0, 3];
+            : [(byte)'R', 0, 0, 0, 8, 0, 0, 0, (byte)passwordRequest];
         await stream.WriteAsync(authentication, cancellationToken);
         await stream.FlushAsync(cancellationToken);
 

@@ -43,7 +43,6 @@ public sealed class AllowedServerTests
     [InlineData("sales-db.example.com", "sales-db.example.com", null)]
     [InlineData(" Sales-DB.example.com:5432 ", "sales-db.example.com", 5432)]
     [InlineData("10.0.0.12:1433", "10.0.0.12", 1433)]
-    [InlineData("fd00::12", "fd00::12", null)]
     [InlineData("[fd00::12]:5432", "fd00::12", 5432)]
     [InlineData("[fd00::12]", "fd00::12", null)]
     public void TryParse_should_read_a_host_and_an_optional_port(string entry, string host, int? port)
@@ -66,6 +65,8 @@ public sealed class AllowedServerTests
     [InlineData("*.example.com")]
     [InlineData("[fd00::12")]
     [InlineData("[fd00::12]5432")]
+    [InlineData("fd00::12")]
+    [InlineData("fd00::12:5432")]
     [InlineData("db 01:5432")]
     public void TryParse_should_refuse_an_entry_that_is_not_a_host_or_host_and_port(string? entry)
     {

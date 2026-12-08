@@ -28,6 +28,9 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
             // Always encrypted, as on SQL Server; the certificate is validated unless the secret says
             // this server's cannot be.
             SslMode = target.Credential.TrustServerCertificate ? SslMode.Require : SslMode.VerifyFull,
+            // GSS encryption would replace TLS when the host holds Kerberos credentials, and its
+            // default (Prefer) retries every failed attempt, signing in twice with a wrong password.
+            GssEncryptionMode = GssEncryptionMode.Disable,
             // SCRAM only: no server, Grant's or an impostor, gets the password itself (cleartext or
             // MD5). Channel binding, where the server offers it, ties the exchange to the TLS session.
             RequireAuth = "ScramSHA256",
@@ -80,6 +83,10 @@ public sealed partial class PostgreSqlConnectionChecker(ILogger<PostgreSqlConnec
         // Npgsql itself ended the handshake: before TLS, the server refused it; after, the server
         // asked for an authentication other than SCRAM, or broke the protocol.
         NpgsqlException { InnerException: null } and not PostgresException when !opened
+            => tlsStarted ? ConnectionCheckOutcome.UnsupportedServer : ConnectionCheckOutcome.Unreachable,
+        // What Npgsql raises for a server that answers what it cannot follow: an authentication
+        // request it does not know, or SCRAM parameters it refuses.
+        NotSupportedException or ArgumentException when !opened
             => tlsStarted ? ConnectionCheckOutcome.UnsupportedServer : ConnectionCheckOutcome.Unreachable,
         SocketException or TimeoutException or IOException or System.Security.Authentication.AuthenticationException
             => ConnectionCheckOutcome.Unreachable,

@@ -26,20 +26,22 @@ public sealed class PostgreSqlConnectionCheckerTests
         var probe = await CheckAsync(server, trustServerCertificate);
 
         probe.Outcome.Should().Be(ConnectionCheckOutcome.Unreachable);
-        server.Connections.Should().BePositive();
+        server.Connections.Should().Be(1);
         server.SentWithoutTls.Should().BeFalse();
     }
 
     [Theory]
     [InlineData(FakePostgreSqlServer.PasswordRequest.Cleartext)]
     [InlineData(FakePostgreSqlServer.PasswordRequest.Md5)]
-    public async Task CheckAsync_should_send_no_password_to_a_server_that_asks_for_it(FakePostgreSqlServer.PasswordRequest request)
+    [InlineData(FakePostgreSqlServer.PasswordRequest.KerberosV5)]
+    public async Task CheckAsync_should_send_no_password_to_a_server_that_asks_for_it_otherwise_than_with_scram(FakePostgreSqlServer.PasswordRequest request)
     {
         await using var server = FakePostgreSqlServer.AskingForPassword(request);
 
         var probe = await CheckAsync(server, trustServerCertificate: true);
 
         probe.Outcome.Should().Be(ConnectionCheckOutcome.UnsupportedServer);
+        server.Connections.Should().Be(1);
         server.StartupReceived.Should().BeTrue();
         server.ReceivedPassword.Should().BeNull();
     }

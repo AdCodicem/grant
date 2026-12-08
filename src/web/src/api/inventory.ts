@@ -12,6 +12,7 @@ export type ConnectionCheckOutcome =
   | "succeeded"
   | "secret-not-configured"
   | "secret-missing"
+  | "secret-not-allowed"
   | "unreachable"
   | "authentication-failed"
   | "catalog-unavailable"

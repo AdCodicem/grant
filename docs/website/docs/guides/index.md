@@ -16,12 +16,16 @@ that may change the schema, then start the image with:
 | `Authentication__Oidc__ClientId` | The client registered for Grant |
 | `Authentication__Oidc__ClientSecret` | Its secret, from your platform's secret store |
 | `Authentication__Oidc__GroupsClaim` | The ID token claim that lists the user's groups (default `groups`) |
+| `ConnectionSecrets__<name>__Hosts__0`, `__1`, ... | The servers the secret may be used against, one per entry: `host` (any port) or `host:port`, an IPv6 address in brackets (`[fd00::12]` or `[fd00::12]:5432`); or one comma-separated `ConnectionSecrets__<name>__Hosts`. Compared exactly with a database's host and port, case aside: no name is resolved, no wildcard expanded. A secret that names none is used nowhere |
 | `ConnectionSecrets__<name>__Username`, `__Password` | Grant's privileged account on a governed server, for the databases whose `connectionSecret` is `<name>` |
-| `ConnectionSecrets__<name>__TrustServerCertificate` | `true` to accept a certificate Grant cannot validate (and, on PostgreSQL, a connection without TLS); default `false` |
+| `ConnectionSecrets__<name>__TrustServerCertificate` | `true` to accept a certificate Grant cannot validate (a self-signed one); the connection is still encrypted; default `false` |
 
 Set the `ConnectionSecrets__*` values from your platform's secret store, never
 in a file. Grant reads them when an administrator checks a connection, and keeps
-no copy.
+no copy. It sends a credential only to a server its secret names, always over
+TLS, and on PostgreSQL signs in with SCRAM only: a server that asks for the
+password in clear or hashed with MD5 gets nothing (re-hash such a role's
+password with `password_encryption = scram-sha-256`).
 
 Deploy by digest, and verify the image first
 ([Verifying a release](https://github.com/AdCodicem/grant/blob/main/SECURITY.md#verifying-a-release)).
@@ -38,8 +42,9 @@ As an inventory administrator (the `grant-inventory-admin` role):
    OpenID Connect subject, or groups). A database without an owner cannot be
    requested.
 3. Set the secret's values in Grant's configuration
-   (`ConnectionSecrets__<name>__Username` and `__Password`), then open the
-   database and choose **Check the connection**.
+   (`ConnectionSecrets__<name>__Hosts__0`, the database's `host:port`, and
+   `__Username` and `__Password`), then open the database and choose **Check
+   the connection**.
 
 A database is never deleted: **Retire** keeps it, listed apart, with its
 history.

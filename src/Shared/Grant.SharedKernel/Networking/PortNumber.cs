@@ -1,7 +1,7 @@
 using AdCodicem.ValueObjects;
 using AdCodicem.ValueObjects.Annotations;
 
-namespace Grant.Inventory.Domain;
+namespace Grant.SharedKernel.Networking;
 
 /// <summary>The TCP port a database server listens on.</summary>
 [ValueObject<int>(Description = "TCP port the database server listens on.")]

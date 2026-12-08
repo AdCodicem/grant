@@ -1,6 +1,7 @@
 using Grant.Inventory.Connectivity;
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
@@ -50,16 +51,17 @@ public sealed class CheckConnectionHandler(
             return Result(new ConnectionProbe(ConnectionCheckOutcome.SecretNotConfigured, null));
         }
 
-        if (await secrets.FindAsync(secretName, cancellationToken) is not { } credential)
+        // The store gives the credential only for a server the secret names.
+        var server = new ServerEndpoint(database.Host, database.Port);
+        return await secrets.FindAsync(secretName, server, cancellationToken) switch
         {
-            return Result(new ConnectionProbe(ConnectionCheckOutcome.SecretMissing, null));
-        }
-
-        var checker = checkers.Single(checker => checker.Engine == database.Engine);
-        var probe = await checker.CheckAsync(
-            new ConnectionTarget(command.Id, database.Host, database.Port, database.Catalog, credential),
-            cancellationToken);
-        return Result(probe);
+            SecretMissing => Result(new ConnectionProbe(ConnectionCheckOutcome.SecretMissing, null)),
+            SecretNotAllowed => Result(new ConnectionProbe(ConnectionCheckOutcome.SecretNotAllowed, null)),
+            ConnectionCredential credential => Result(await checkers
+                .Single(checker => checker.Engine == database.Engine)
+                .CheckAsync(new ConnectionTarget(command.Id, database.Host, database.Port, database.Catalog, credential), cancellationToken)),
+            null => throw new InvalidOperationException("Looking the secret up returned nothing."),
+        };
     }
 
     private ConnectionCheckResult Result(ConnectionProbe probe)

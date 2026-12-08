@@ -11,10 +11,15 @@ var grantDb = postgres.AddDatabase("grantdb");
 
 // Databases Grant governs, to try the connectors against both supported engines. Grant's
 // credential for each is a secret named after the server (`target-postgres`,
-// `target-sqlserver`): register the databases with those names and the host port the
-// dashboard shows, then check their connection. Their development certificates are
-// self-signed, hence TrustServerCertificate.
-var targetPostgres = builder.AddPostgres("target-postgres");
+// `target-sqlserver`) and bound to its endpoint as the dashboard shows it (localhost and the
+// host port): register the databases with those names, that host and port, then check their
+// connection. Both serve TLS, as Grant requires, with self-signed certificates (PostgreSQL the
+// image's snake-oil one), hence TrustServerCertificate.
+var targetPostgres = builder.AddPostgres("target-postgres")
+    .WithArgs(
+        "-c", "ssl=on",
+        "-c", "ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem",
+        "-c", "ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key");
 targetPostgres.AddDatabase("sales");
 var targetSqlServer = builder.AddSqlServer("target-sqlserver");
 targetSqlServer.AddDatabase("hr");
@@ -48,9 +53,11 @@ var host = builder.AddDotnetProject("host", "../Grant.Host/Grant.Host.csproj")
     .WithEnvironment("Authentication__Oidc__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/grant"))
     .WithEnvironment("Authentication__Oidc__ClientId", "grant")
     .WithEnvironment("Authentication__Oidc__ClientSecret", oidcClientSecret)
+    .WithEnvironment("ConnectionSecrets__target-postgres__Hosts__0", targetPostgres.Resource.PrimaryEndpoint.Property(EndpointProperty.HostAndPort))
     .WithEnvironment("ConnectionSecrets__target-postgres__Username", "postgres")
     .WithEnvironment("ConnectionSecrets__target-postgres__Password", targetPostgres.Resource.PasswordParameter)
     .WithEnvironment("ConnectionSecrets__target-postgres__TrustServerCertificate", "true")
+    .WithEnvironment("ConnectionSecrets__target-sqlserver__Hosts__0", targetSqlServer.Resource.PrimaryEndpoint.Property(EndpointProperty.HostAndPort))
     .WithEnvironment("ConnectionSecrets__target-sqlserver__Username", "sa")
     .WithEnvironment("ConnectionSecrets__target-sqlserver__Password", targetSqlServer.Resource.PasswordParameter)
     .WithEnvironment("ConnectionSecrets__target-sqlserver__TrustServerCertificate", "true")

@@ -53,7 +53,9 @@ and owned, and get a `404` for the others. A change that races another answers
 A database names the secret that holds Grant's privileged credential for its
 server (`"connectionSecret": "sales-production"`, a lowercase slug, or `null`),
 never the credential. Registration and edits carry the member explicitly. The
-connection check answers `{ "outcome", "serverVersion", "checkedAt" }`, where
+secret, in Grant's configuration, names the servers it may be used against;
+Grant uses it for no other host and port, always over TLS, and on PostgreSQL
+signs in with SCRAM only. The connection check answers `{ "outcome", "serverVersion", "checkedAt" }`, where
 the outcome is one of:
 
 | Outcome | Means |
@@ -61,10 +63,11 @@ the outcome is one of:
 | `succeeded` | Grant reached the server, signed in, opened the catalog and found a supported engine (PostgreSQL 15 or later, SQL Server 2017 or later, Azure SQL) |
 | `secret-not-configured` | The database names no secret |
 | `secret-missing` | Grant's configuration holds no credential under that name |
-| `unreachable` | No server answered at the host and port in time, or TLS failed |
+| `secret-not-allowed` | The secret does not name the database's host and port among its servers: Grant did not use it |
+| `unreachable` | No server answered at the host and port in time, or TLS failed (the server refused it, or its certificate could not be validated) |
 | `authentication-failed` | The server refused the credential |
 | `catalog-unavailable` | The catalog does not exist, or the account may not open it |
-| `unsupported-server` | Another engine, or a version Grant does not support |
+| `unsupported-server` | Another engine or a version Grant does not support, or a PostgreSQL server that asked to sign in otherwise than with SCRAM |
 | `failed` | Anything else; Grant's logs say more |
 
 The server's own error never reaches the browser.

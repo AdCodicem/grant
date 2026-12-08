@@ -5,7 +5,9 @@ namespace Grant.IntegrationTests;
 
 /// <summary>
 /// Servers for Grant to govern, in containers: a PostgreSQL with a <c>sales</c> catalog and a SQL
-/// Server with an <c>hr</c> catalog, each with the account Grant checks its connection with.
+/// Server with an <c>hr</c> catalog, each with the account Grant checks its connection with. Both
+/// serve TLS with a self-signed certificate, as Grant requires: PostgreSQL with the image's
+/// snake-oil certificate, SQL Server with the one it generates.
 /// </summary>
 public sealed class TargetDatabases : IAsyncLifetime
 {
@@ -25,6 +27,12 @@ public sealed class TargetDatabases : IAsyncLifetime
 
     public int SqlServerPort => _sqlServer!.GetMappedPublicPort(MsSqlBuilder.MsSqlPort);
 
+    /// <summary>The PostgreSQL server as a secret's <c>Hosts</c> entry names it.</summary>
+    public string PostgreSqlEndpoint => $"{PostgreSqlHost}:{PostgreSqlPort}";
+
+    /// <summary>The SQL Server as a secret's <c>Hosts</c> entry names it.</summary>
+    public string SqlServerEndpoint => $"{SqlServerHost}:{SqlServerPort}";
+
     public static string PostgreSqlUsername => "grant_check";
 
     public static string SqlServerUsername => "sa";
@@ -43,6 +51,10 @@ public sealed class TargetDatabases : IAsyncLifetime
                 .WithDatabase(PostgreSqlCatalog)
                 .WithUsername(PostgreSqlUsername)
                 .WithPassword(PostgreSqlPassword)
+                .WithCommand(
+                    "-c", "ssl=on",
+                    "-c", "ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem",
+                    "-c", "ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key")
                 .Build();
             _sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04")
                 .WithPassword(SqlServerPassword)

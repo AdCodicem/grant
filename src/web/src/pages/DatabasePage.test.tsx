@@ -52,6 +52,32 @@ describe("DatabasePage", () => {
     expect(check?.headers["X-CSRF"]).toBe("1");
   });
 
+  it("says when the secret does not name the database's server", async () => {
+    renderApp(path, administrator, [
+      ({ method, url }) =>
+        method === "POST" && url.endsWith("/connection-check")
+          ? {
+              status: 200,
+              body: {
+                outcome: "secret-not-allowed",
+                serverVersion: null,
+                checkedAt: "2026-11-30T09:00:00Z",
+              },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Check the connection" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "The secret does not name this host and port among its servers: Grant did not use it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("retires the database after a confirmation", async () => {
     const { requests } = renderApp(path, administrator, [
       ({ method, url }) =>

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
+using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 
 namespace Grant.Inventory.Connectivity;
@@ -24,7 +25,17 @@ public enum ConnectionCheckOutcome
     [JsonStringEnumMemberName("secret-missing")]
     SecretMissing = 3,
 
-    /// <summary>No server answered at the host and port, in time, or the TLS handshake failed.</summary>
+    /// <summary>
+    /// The secret does not name the database's host and port among the servers it may be used
+    /// against: Grant did not read the credential, and sent it nowhere.
+    /// </summary>
+    [JsonStringEnumMemberName("secret-not-allowed")]
+    SecretNotAllowed = 9,
+
+    /// <summary>
+    /// No server answered at the host and port, in time, or TLS failed: the server refused it, or
+    /// its certificate could not be validated.
+    /// </summary>
     [JsonStringEnumMemberName("unreachable")]
     Unreachable = 4,
 
@@ -36,7 +47,10 @@ public enum ConnectionCheckOutcome
     [JsonStringEnumMemberName("catalog-unavailable")]
     CatalogUnavailable = 6,
 
-    /// <summary>The server runs another engine, or a version Grant does not support.</summary>
+    /// <summary>
+    /// The server runs another engine or a version Grant does not support, or, on PostgreSQL,
+    /// asked Grant to sign in otherwise than with SCRAM.
+    /// </summary>
     [JsonStringEnumMemberName("unsupported-server")]
     UnsupportedServer = 7,
 

@@ -24,7 +24,7 @@ Indicative size: **S** ≈ one session, **M** ≈ two or three, **L** ≈ a hand
 |---|-----------|------|------------|-------|
 | M00 | Market study | M | — | done |
 | M01 | Database inventory | M | M00 | done |
-| M02 | Access requests and approvals | L | M01 | to do |
+| M02 | Access requests and approvals | L | M01 | in progress |
 | M03 | Audit trail | M | M02 | to do |
 | M04 | Short-lived database accounts | L | M02, M03 | to do |
 | M05 | Statement audit from the engines | M | M04 | to do |
@@ -69,6 +69,7 @@ connection, and only inventory administrators change it.
 duration; an owner other than the requester approves or refuses it, or a rule
 approves it when the risk is low; an approved grant expires on its own, and
 people hear of every decision and rule change that affects them.
+**Specification**: [M02](milestones/M02.md).
 
 ## M03 — Audit trail
 

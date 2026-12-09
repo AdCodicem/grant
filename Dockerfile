@@ -14,7 +14,7 @@ COPY src/web/ ./
 RUN pnpm run build
 
 # --- The host: restored from the project files first, so the layer is cached.
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 COPY .editorconfig global.json nuget.config Directory.Build.props Directory.Packages.props ./
 COPY src/Grant.Host/Grant.Host.csproj src/Grant.Host/

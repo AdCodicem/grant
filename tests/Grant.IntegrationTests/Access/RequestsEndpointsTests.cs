@@ -256,6 +256,20 @@ public sealed class RequestsEndpointsTests(GrantApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task GetRequest_should_answer_its_version_as_the_entity_tag()
+    {
+        using var bob = As(Requester);
+        var route = await SubmitOkAsync(bob, _production);
+
+        using var response = await bob.GetAsync(route, Cancellation);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var version = (await BodyAsync(response)).GetProperty("version").GetString();
+        response.Headers.ETag.Should().NotBeNull();
+        response.Headers.ETag!.Tag.Should().Be($"\"{version}\"");
+    }
+
+    [Fact]
     public async Task RelinquishGrant_should_let_only_the_requester_give_the_grant_up()
     {
         using var bob = As(Requester);

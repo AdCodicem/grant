@@ -41,8 +41,10 @@ public sealed class Person
 
     /// <summary>
     /// Replaces what Grant knows of the person with what a sign-in or refresh at
-    /// <paramref name="seenAt"/> said. An older sighting than the last one changes nothing, so
-    /// that two refreshes racing each other never bring back older groups.
+    /// <paramref name="seenAt"/> said. A sighting older than the last saved one changes nothing.
+    /// It is no lock: two refreshes saved at once, or handled out of order, can leave the groups
+    /// of the earlier one until the next refresh (#96). Only email recipients read them;
+    /// authorization reads the session.
     /// </summary>
     public void See(PersonName? name, EmailAddress? email, IEnumerable<GroupName> groups, DateTimeOffset seenAt)
     {

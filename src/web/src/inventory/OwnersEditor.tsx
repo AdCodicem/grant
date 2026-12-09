@@ -51,6 +51,8 @@ export function OwnersEditor({
       notifications.show({ color: "green", message: "The owners were saved." });
     },
   });
+  // A failed reload needs no alert here: it leaves the database query in
+  // error, and the database page then shows the reason in place of the page.
   const reload = useMutation({
     mutationFn: () =>
       queryClient.query({
@@ -154,9 +156,6 @@ export function OwnersEditor({
             )}
             {save.isError && !isStaleVersion(save.error) && (
               <Alert color="red">{errorMessage(save.error)}</Alert>
-            )}
-            {reload.isError && (
-              <Alert color="red">{errorMessage(reload.error)}</Alert>
             )}
             <Group>
               <Button

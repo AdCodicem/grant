@@ -140,7 +140,9 @@ and approves `read` for up to a day alone. A database follows its kind's policy
 until an owner or an administrator gives it its own; removing that makes it
 follow its kind again. A request is judged by the policy in force when it is
 submitted. `GET /api/access/databases/{id}/policy` says which applies:
-`"source": "environment-kind"` or `"database"`.
+`"source": "environment-kind"` or `"database"`. Reclassifying an environment,
+or moving a database to another environment, changes the policy in force for
+the databases that follow their kind's, and notifies no one yet (#94).
 
 A stored policy carries a `version`, also sent as the `ETag` header. A change
 or removal of a stored policy sends it back in `If-Match`: without it the answer
@@ -187,7 +189,8 @@ request per database (`409`). A request that no owner but the requester could
 approve, a database without an owner and a retired database are refused
 (`409`); retiring a database ends no grant, but its pending requests are no
 longer decided. A request that changed at the same time answers `409`: read it
-again.
+again. A request's `version`, also its `ETag` when read alone, only says
+whether it changed since it was read: its actions take no `If-Match`.
 
 ## Notifications
 

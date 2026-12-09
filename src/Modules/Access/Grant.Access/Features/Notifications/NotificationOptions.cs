@@ -137,6 +137,12 @@ public sealed class NotificationOptionsValidator : IValidateOptions<Notification
             {
                 failures.Add("Notifications:Email:Password needs Notifications:Email:Username.");
             }
+
+            // Without TLS, signing in would send the account's password in clear.
+            if (!string.IsNullOrEmpty(email.Username) && email.Security == SmtpSecurity.None)
+            {
+                failures.Add("Notifications:Email:Username needs StartTls or Tls: without TLS the password would cross the network in clear.");
+            }
         }
 
         var webhook = options.Webhook;

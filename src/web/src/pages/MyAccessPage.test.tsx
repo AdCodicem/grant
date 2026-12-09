@@ -58,6 +58,33 @@ describe("MyAccessPage", () => {
     ).toHaveAttribute("href", `/requests/${pendingRequest.id}`);
   });
 
+  it("shows a lapsed request and an expired grant without actions", async () => {
+    renderApp("/access", reader, [
+      myRequests([
+        {
+          ...pendingRequest,
+          status: "lapsed",
+          actions: [],
+        },
+        {
+          ...activeGrant,
+          grant: {
+            state: "expired",
+            start: "2026-12-09T09:00:00Z",
+            end: "2026-12-09T17:00:00Z",
+            closedAt: "2026-12-09T17:00:00Z",
+          },
+          actions: [],
+        },
+      ]),
+    ]);
+
+    expect(await screen.findByText("Lapsed")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Relinquish" })).toBeNull();
+  });
+
   it("cancels a pending request", async () => {
     const { requests } = renderApp("/access", reader, [
       myRequests(),

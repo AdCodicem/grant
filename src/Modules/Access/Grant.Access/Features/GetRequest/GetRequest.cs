@@ -41,8 +41,15 @@ internal static class GetRequestEndpoint
         AccessRequestId id,
         ICurrentUser user,
         ISender sender,
+        HttpResponse response,
         CancellationToken cancellationToken)
-        => await sender.Send(new GetRequest(id, Caller.From(user)), cancellationToken) is { } request
-            ? TypedResults.Ok(request)
-            : TypedResults.NotFound();
+    {
+        if (await sender.Send(new GetRequest(id, Caller.From(user)), cancellationToken) is not { } request)
+        {
+            return TypedResults.NotFound();
+        }
+
+        response.SetETag(request.Version);
+        return TypedResults.Ok(request);
+    }
 }

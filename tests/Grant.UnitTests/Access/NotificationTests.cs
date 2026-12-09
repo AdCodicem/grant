@@ -260,6 +260,29 @@ public sealed class NotificationOptionsValidatorTests
     }
 
     [Fact]
+    public void Validate_should_refuse_an_account_without_tls()
+    {
+        var options = new NotificationOptions
+        {
+            Email = new EmailOptions { Host = "smtp.example.com", From = "grant@example.com", Security = SmtpSecurity.None, Username = "grant", Password = "secret" },
+        };
+
+        FailuresOf(options).Should().ContainSingle()
+            .Which.Should().Contain("Email:Username needs StartTls or Tls");
+    }
+
+    [Fact]
+    public void Validate_should_accept_a_relay_without_tls_and_without_an_account()
+    {
+        var options = new NotificationOptions
+        {
+            Email = new EmailOptions { Host = "relay.internal", Port = 25, From = "grant@example.com", Security = SmtpSecurity.None },
+        };
+
+        FailuresOf(options).Should().BeEmpty();
+    }
+
+    [Fact]
     public void Validate_should_refuse_a_webhook_over_http_or_without_a_valid_secret()
     {
         var options = new NotificationOptions { Webhook = new WebhookOptions { Url = new Uri("http://hooks.example.com/grant"), Secret = "plain" } };

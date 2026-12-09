@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Grant.IntegrationTests.Inventory;
 using static Grant.IntegrationTests.Access.AccessApi;
@@ -59,6 +60,59 @@ public sealed class RequestsEndpointsTests(GrantApiFactory api) : IClassFixture<
         request.GetProperty("database").GetProperty("name").GetString().Should().Be("Sales (staging)");
         HistoryKinds(request).Should().Equal("submitted", "approved-by-policy");
         request.GetProperty("actions").EnumerateArray().Select(action => action.GetString()).Should().Equal("relinquish");
+    }
+
+    [Theory]
+    [InlineData(Owner, null, false)]
+    [InlineData(GroupOwner, OwnerGroup, false)]
+    [InlineData(AdminSubject, null, true)]
+    public async Task SubmitRequest_should_wait_for_another_owner_when_the_requester_may_change_the_policy(string subject, string? groups, bool administrator)
+    {
+        using var requester = administrator ? Admin() : As(subject, groups);
+
+        using var response = await SubmitAsync(requester, _staging, profile: "read", duration: "01:00:00");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var request = await BodyAsync(response);
+        request.GetProperty("status").GetString().Should().Be("pending");
+        request.GetProperty("policy").GetProperty("autoApproval").ValueKind.Should().Be(JsonValueKind.Null);
+        HistoryKinds(request).Should().Equal("submitted");
+    }
+
+    [Fact]
+    public async Task SubmitRequest_should_not_let_an_owner_approve_their_own_request_through_a_policy_they_wrote()
+    {
+        using var carol = As(Owner);
+        using var erin = As(GroupOwner, OwnerGroup);
+        using var loosened = await carol.PutAsJsonAsync(
+            PolicyOf(_staging),
+            new { approvals = 1, maxDuration = "90.00:00:00", autoApproval = new { upTo = "write", maxDuration = "90.00:00:00" } },
+            Cancellation);
+        loosened.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var route = await SubmitOkAsync(carol, _staging, profile: "write", duration: "90.00:00:00");
+
+        (await ReadAsync(carol, route)).GetProperty("status").GetString().Should().Be("pending");
+        using var approved = await ActAsync(erin, route, "approve");
+        approved.StatusCode.Should().Be(HttpStatusCode.OK);
+        HistoryKinds(await BodyAsync(approved)).Should().Equal("submitted", "approved");
+    }
+
+    [Fact]
+    public async Task SubmitRequest_should_return_conflict_when_a_sole_owner_asks_what_the_policy_would_approve_alone()
+    {
+        using var admin = Admin();
+        var billing = await InventoryApi.RegisterAsync(admin, InventoryApi.SalesStaging(payload =>
+        {
+            payload["name"] = "Billing (staging)";
+            payload["catalog"] = "billing";
+            payload["owners"] = new { users = new[] { Owner }, groups = Array.Empty<string>() };
+        }));
+        using var carol = As(Owner);
+
+        using var response = await SubmitAsync(carol, billing, profile: "read", duration: "01:00:00");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [Fact]

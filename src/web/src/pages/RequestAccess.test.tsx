@@ -7,7 +7,9 @@ import type { SessionUser } from "../api/session";
 import {
   activeGrant,
   administrator,
+  owner,
   pendingRequest,
+  reader,
   renderApp,
   sales,
   salesPolicy,
@@ -146,6 +148,48 @@ describe("Request access", () => {
       within(dialog).getByText("This request waits for an owner's approval."),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["an owner", owner],
+    ["a member of an owning group", reader],
+    ["an inventory administrator", administrator],
+  ])(
+    "tells %s that the policy never approves their own request alone",
+    async (_who, user) => {
+      renderApp(path, user, [
+        ({ url }) =>
+          url === `/api/access/databases/${sales.id}/policy`
+            ? {
+                status: 200,
+                body: {
+                  ...salesPolicy,
+                  autoApproval: { upTo: "read", maxDuration: "1.00:00:00" },
+                },
+              }
+            : undefined,
+      ]);
+
+      const dialog = await openForm();
+      expect(
+        within(dialog).queryByText("The policy approves this request at once."),
+      ).not.toBeInTheDocument();
+      expect(
+        within(dialog).getByText("This request waits for an owner's approval."),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          /so it never approves your own requests alone/,
+        ),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        within(dialog).getByRole("radio", { name: /^Write/ }),
+      );
+      expect(
+        within(dialog).queryByText(/so it never approves your own requests/),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("bounds the duration by the policy and asks for a reason", async () => {
     const { requests } = renderApp(path, requester);

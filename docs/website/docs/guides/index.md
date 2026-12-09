@@ -122,7 +122,9 @@ history.
    (when approved, or a date and time up to 30 days ahead), and the reason (a
    ticket, an incident). The form shows the policy that will decide the
    request: how many owners approve it, the longest duration it allows, and
-   whether it approves your choice at once.
+   whether it approves your choice at once. It never approves alone the
+   requests of the database's owners or of inventory administrators, who may
+   change it: another owner decides them.
 3. Choose **Submit the request**. Grant shows the request: active at once when
    its policy approved it, pending otherwise, until an owner decides it or it
    lapses after 24 hours.

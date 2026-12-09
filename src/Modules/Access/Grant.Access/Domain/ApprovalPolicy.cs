@@ -66,4 +66,10 @@ public sealed record ApprovalPolicy
 
     /// <summary>Whether the policy approves <paramref name="profile"/> for <paramref name="duration"/> alone.</summary>
     public bool ApprovesAlone(AccessProfile profile, AccessDuration duration) => AutoApproval?.Covers(profile, duration) ?? false;
+
+    /// <summary>
+    /// The policy as it judges the request of someone who may change it: the same approvals and
+    /// longest duration, never alone, since no one approves their own request.
+    /// </summary>
+    public ApprovalPolicy WithoutAutoApproval() => AutoApproval is null ? this : new(Approvals, MaxDuration, autoApproval: null);
 }

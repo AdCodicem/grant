@@ -51,12 +51,18 @@ interface RequestFormValues {
   reason: string;
 }
 
-/** Asks for access to a database, showing the policy that will decide the request. */
+/**
+ * Asks for access to a database, showing the policy that will decide the request. Whoever may
+ * change that policy (the database's owners, inventory administrators) is never approved by it
+ * alone: `mayChangePolicy` says so.
+ */
 export function RequestAccessForm({
   database,
+  mayChangePolicy,
   onCancel,
 }: {
   database: DatabaseDetails;
+  mayChangePolicy: boolean;
   onCancel: () => void;
 }) {
   const policy = useQuery({
@@ -75,17 +81,24 @@ export function RequestAccessForm({
     );
   }
   return (
-    <RequestForm database={database} policy={policy.data} onCancel={onCancel} />
+    <RequestForm
+      database={database}
+      policy={policy.data}
+      mayChangePolicy={mayChangePolicy}
+      onCancel={onCancel}
+    />
   );
 }
 
 function RequestForm({
   database,
   policy,
+  mayChangePolicy,
   onCancel,
 }: {
   database: DatabaseDetails;
   policy: DatabasePolicy;
+  mayChangePolicy: boolean;
   onCancel: () => void;
 }) {
   const navigate = useNavigate();
@@ -133,8 +146,9 @@ function RequestForm({
 
   const minutes = minutesOf(form.values.duration);
   const withinBounds = durationError(minutes, longest) === null;
-  const atOnce =
+  const policyWouldApprove =
     withinBounds && approvesAlone(policy, form.values.profile, minutes);
+  const atOnce = policyWouldApprove && !mayChangePolicy;
   const [{ min, max }] = useState(startBounds);
 
   return (
@@ -209,6 +223,12 @@ function RequestForm({
                   : policy.approvals === 1
                     ? "This request waits for an owner's approval."
                     : `This request waits for ${String(policy.approvals)} owners' approvals.`}
+              </Text>
+            )}
+            {policyWouldApprove && mayChangePolicy && (
+              <Text c="dimmed" size="sm">
+                You may change this policy, so it never approves your own
+                requests alone: another owner decides.
               </Text>
             )}
           </Stack>

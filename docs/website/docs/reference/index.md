@@ -158,7 +158,10 @@ policy's longest, a reason, and optionally a start up to 30 days ahead:
 Without a start, the grant starts at approval; with one, it covers the window
 from the start for the duration, or what remains of it when approved late. The
 policy in force at submission judges it and stays with it (`policy`): when it
-approves the request alone, the answer is already `approved`.
+approves the request alone, the answer is already `approved`. A request from
+someone who may change that policy, an owner of the database or an inventory
+administrator, keeps it without its auto-approval (`policy.autoApproval` is
+`null`): another owner decides it.
 
 | `status` | Means |
 | --- | --- |
@@ -186,8 +189,8 @@ names as their session says; never their own request, never twice, and with
 two approvals two different owners decide. Inventory administrators approve only
 the databases they own. A requester has at most one pending, scheduled or active
 request per database (`409`). A request that no owner but the requester could
-approve, a database without an owner and a retired database are refused
-(`409`); retiring a database ends no grant, but its pending requests are no
+approve, even one the policy would approve alone, a database without an owner
+and a retired database are refused (`409`); retiring a database ends no grant, but its pending requests are no
 longer decided. A request that changed at the same time answers `409`: read it
 again. A request's `version`, also its `ETag` when read alone, only says
 whether it changed since it was read: its actions take no `If-Match`.

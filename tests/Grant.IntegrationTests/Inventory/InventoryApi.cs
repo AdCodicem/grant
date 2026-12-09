@@ -24,6 +24,7 @@ internal static class InventoryApi
                 ["catalog"] = "sales",
                 ["connectionSecret"] = "sales-production",
                 ["owners"] = new { users = new[] { "carol" }, groups = new[] { "sales-dba" } },
+                ["profiles"] = new[] { "read", "write" },
             },
             change);
 
@@ -41,6 +42,7 @@ internal static class InventoryApi
                 ["catalog"] = "sales",
                 ["connectionSecret"] = null,
                 ["owners"] = new { users = Array.Empty<string>(), groups = Array.Empty<string>() },
+                ["profiles"] = new[] { "read" },
             },
             change);
 

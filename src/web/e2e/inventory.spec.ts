@@ -27,6 +27,7 @@ test("an administrator registers, checks, edits and retires a database", async (
     .fill("hr-staging");
   await page.getByRole("combobox", { name: "Owner groups" }).fill("hr-dba");
   await page.getByRole("combobox", { name: "Owner groups" }).press("Enter");
+  await page.getByRole("checkbox", { name: /^Write/ }).check();
   await page.getByRole("button", { name: "Register" }).click();
 
   await expect(
@@ -42,7 +43,17 @@ test("an administrator registers, checks, edits and retires a database", async (
     engine: "sqlserver",
     port: 1433,
     owners: { users: [], groups: ["hr-dba"] },
+    profiles: ["read", "write"],
   });
+
+  await page.getByRole("button", { name: "Change profiles" }).click();
+  await page.getByRole("checkbox", { name: /^Read/ }).uncheck();
+  await page.getByRole("checkbox", { name: /^Admin/ }).check();
+  await page.getByRole("button", { name: "Save profiles" }).click();
+  await expect(page.getByText("The profiles were saved.")).toBeVisible();
+  expect(
+    host.requests.find((request) => request.path.endsWith("/profiles"))?.body,
+  ).toEqual({ profiles: ["write", "admin"] });
 
   await page.getByRole("button", { name: "Check the connection" }).click();
   await expect(
@@ -100,6 +111,9 @@ test("a user sees the databases they could request, without the administrator's 
   ).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Change owners" }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Change profiles" }),
   ).toBeHidden();
 
   await page.goto("/databases/new");

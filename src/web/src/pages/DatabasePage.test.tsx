@@ -136,6 +136,65 @@ describe("DatabasePage", () => {
     });
   });
 
+  it("shows the profiles the database offers", async () => {
+    renderApp(path, reader);
+
+    expect(
+      await screen.findByText("Read every table and view."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Read, plus insert, update and delete rows."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Write, plus create, alter and drop objects."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Change profiles" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("replaces the profiles, in their order", async () => {
+    const { requests } = renderApp(path, administrator, [
+      ({ method, url }) =>
+        method === "PUT" && url.endsWith("/profiles")
+          ? { status: 200, body: { profiles: ["read", "admin"] } }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change profiles" }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Write/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Admin/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save profiles" }),
+    );
+
+    await waitFor(() => {
+      const put = requests.find(
+        (request) =>
+          request.method === "PUT" && request.url.endsWith("/profiles"),
+      );
+      expect(put?.body).toEqual({ profiles: ["read", "admin"] });
+      expect(put?.headers["X-CSRF"]).toBe("1");
+    });
+  });
+
+  it("keeps at least one profile", async () => {
+    renderApp(path, administrator);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change profiles" }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Read/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Write/ }));
+
+    expect(screen.getByText("Offer at least one profile.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save profiles" }),
+    ).toBeDisabled();
+  });
+
   it("tells a user a database they cannot see does not exist", async () => {
     renderApp(path, reader, [
       ({ url }) => (url.endsWith(sales.id) ? { status: 404 } : undefined),

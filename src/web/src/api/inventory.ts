@@ -8,6 +8,8 @@ export type EnvironmentKind = "production" | "non-production";
 export type DatabaseHosting =
   "self-managed" | "amazon-rds" | "azure" | "cloud-sql";
 export type DatabaseStatus = "active" | "retired";
+/** Ordered: each profile allows everything the one before it allows. */
+export type AccessProfile = "read" | "write" | "admin";
 export type ConnectionCheckOutcome =
   | "succeeded"
   | "secret-not-configured"
@@ -37,6 +39,7 @@ export interface DatabaseSummary {
   environmentKind: EnvironmentKind;
   hosting: DatabaseHosting;
   owners: Owners;
+  profiles: AccessProfile[];
   retiredAt: string | null;
 }
 
@@ -51,7 +54,7 @@ export interface DatabaseDetails extends DatabaseSummary {
   modifiedAt: string;
 }
 
-/** What an administrator edits: every attribute but the engine and the owners. */
+/** What an administrator edits: every attribute but the engine, the owners and the profiles. */
 export interface DatabaseAttributes {
   name: string;
   environment: string;
@@ -65,6 +68,7 @@ export interface DatabaseAttributes {
 export interface DatabaseRegistration extends DatabaseAttributes {
   engine: DatabaseEngine;
   owners: Owners;
+  profiles: AccessProfile[];
 }
 
 export interface ConnectionCheckResult {
@@ -106,6 +110,11 @@ export const editDatabase = (id: string, attributes: DatabaseAttributes) =>
 
 export const changeOwners = (id: string, owners: Owners) =>
   api.put<Owners>(`${database(id)}/owners`, owners);
+
+export const changeProfiles = (id: string, profiles: AccessProfile[]) =>
+  api.put<{ profiles: AccessProfile[] }>(`${database(id)}/profiles`, {
+    profiles,
+  });
 
 export const retireDatabase = (id: string) =>
   api.post<undefined>(`${database(id)}/retire`);

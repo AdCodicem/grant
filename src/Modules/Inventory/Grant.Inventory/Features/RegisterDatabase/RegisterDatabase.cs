@@ -19,6 +19,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Catalog">The database's name on its server.</param>
 /// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, when known.</param>
 /// <param name="Owners">Who answers for it; may be none yet, but then it cannot be requested.</param>
+/// <param name="Profiles">The access profiles it offers.</param>
 public sealed record RegisterDatabase(
     DatabaseName Name,
     DatabaseEngine Engine,
@@ -28,7 +29,8 @@ public sealed record RegisterDatabase(
     PortNumber Port,
     CatalogName Catalog,
     SecretName? ConnectionSecret,
-    DatabaseOwners Owners) : ICommand<RegisterDatabaseOutcome>;
+    DatabaseOwners Owners,
+    OfferedProfiles Profiles) : ICommand<RegisterDatabaseOutcome>;
 
 /// <summary>The database was registered.</summary>
 /// <param name="Id">Its new identifier.</param>
@@ -72,7 +74,8 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
             command.Port,
             command.Catalog,
             command.ConnectionSecret,
-            command.Owners);
+            command.Owners,
+            command.Profiles);
         db.Databases.Add(database);
 
         try

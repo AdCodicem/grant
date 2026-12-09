@@ -39,7 +39,8 @@ As an inventory administrator (the `grant-inventory-admin` role):
 2. Under **Databases**, choose **Register a database**: its name, engine,
    environment, hosting, host, port and catalog, the name of the secret that
    holds Grant's credential for its server, and its owners (users by their
-   OpenID Connect subject, or groups). A database without an owner cannot be
+   OpenID Connect subject, or groups), and the access profiles people may
+   request on it (read, write, admin). A database without an owner cannot be
    requested.
 3. Set the secret's values in Grant's configuration
    (`ConnectionSecrets__<name>__Hosts__0`, the database's `host:port`, and

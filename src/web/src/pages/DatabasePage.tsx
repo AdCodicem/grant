@@ -27,6 +27,7 @@ import { ConnectionCheck } from "../inventory/ConnectionCheck";
 import { KindBadge } from "../inventory/KindBadge";
 import { engineLabels, hostingLabels } from "../inventory/labels";
 import { OwnersEditor } from "../inventory/OwnersEditor";
+import { ProfilesEditor } from "../inventory/ProfilesEditor";
 import { useSession } from "../session/useSession";
 
 /** One database: its attributes, owners and, for administrators, what they can do with it. */
@@ -121,6 +122,8 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
       </Card>
 
       <OwnersEditor database={database} editable={canChange} />
+
+      <ProfilesEditor database={database} editable={canChange} />
 
       {canChange && <ConnectionCheck databaseId={database.id} />}
     </Stack>

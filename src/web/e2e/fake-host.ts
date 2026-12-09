@@ -14,6 +14,7 @@ interface Database {
   catalog: string;
   connectionSecret: string | null;
   owners: { users: string[]; groups: string[] };
+  profiles: string[];
   retiredAt: string | null;
 }
 
@@ -69,6 +70,7 @@ export async function fakeHost(
         catalog: "sales",
         connectionSecret: "sales-production",
         owners: { users: ["carol"], groups: ["sales-dba"] },
+        profiles: ["read", "write"],
         retiredAt: null,
       },
     ],
@@ -161,6 +163,17 @@ export async function fakeHost(
     if (action === "/owners") {
       database.owners = body as Database["owners"];
       return json(route, 200, database.owners);
+    }
+    if (action === "/profiles") {
+      const { profiles } = body as { profiles: string[] };
+      if (profiles.length === 0) {
+        return json(route, 400, {
+          title: "One or more validation errors occurred.",
+          errors: { profiles: ["A database offers at least one profile."] },
+        });
+      }
+      database.profiles = profiles;
+      return json(route, 200, { profiles });
     }
     if (action === "/retire") {
       database.retiredAt = "2026-11-30T10:00:00Z";

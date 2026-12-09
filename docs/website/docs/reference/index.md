@@ -21,6 +21,7 @@ an interactive reference at `/scalar`.
 | `GET` | `/api/inventory/databases/{id}` | signed in | Reads one database |
 | `PUT` | `/api/inventory/databases/{id}` | `grant-inventory-admin` role | Changes a database's attributes, all but its engine |
 | `PUT` | `/api/inventory/databases/{id}/owners` | `grant-inventory-admin` role | Replaces a database's owners |
+| `PUT` | `/api/inventory/databases/{id}/profiles` | `grant-inventory-admin` role | Replaces the access profiles a database offers |
 | `POST` | `/api/inventory/databases/{id}/retire` | `grant-inventory-admin` role | Retires a database |
 | `POST` | `/api/inventory/databases/{id}/connection-check` | `grant-inventory-admin` role | Checks Grant's connection to the database's server |
 
@@ -31,6 +32,7 @@ Enumerations travel as lowercase names:
 | `engine` | `postgresql`, `sqlserver` |
 | `kind`, `environmentKind` | `production`, `non-production` |
 | `hosting` | `self-managed`, `amazon-rds`, `azure`, `cloud-sql` |
+| `profiles` | `read`, `write`, `admin` |
 
 An environment's slug is free (`production`, `staging-eu`); its kind is what
 approval rules and policies key on. A database belongs to a defined
@@ -42,6 +44,17 @@ groups, as the identity provider's groups claim names them:
 `"owners": { "users": ["8b5e3d6a-..."], "groups": ["sales-dba"] }`. Registration
 sets them (empty lists for none yet); at most 50 of each. Owners approve
 requests for the database; a database without an owner cannot be requested.
+
+A database offers access profiles, at least one: `"profiles": ["read", "write"]`.
+Registration sets them; they come back in their order, each once. A request
+names one of them. Each allows, inside the database's catalog only, everything
+the one before it allows:
+
+| Profile | Allows |
+| --- | --- |
+| `read` | Read every table and view |
+| `write` | `read`, plus insert, update and delete rows |
+| `admin` | `write`, plus create, alter and drop objects; no role, login or server setting |
 
 A database is edited or retired, never deleted. A retired database is listed
 apart, accepts no change (`409`) and no new request, and frees its endpoint: the

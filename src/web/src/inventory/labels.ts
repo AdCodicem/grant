@@ -1,4 +1,5 @@
 import type {
+  AccessProfile,
   ConnectionCheckOutcome,
   DatabaseEngine,
   DatabaseHosting,
@@ -21,6 +22,21 @@ export const kindLabels: Record<EnvironmentKind, string> = {
   production: "Production",
   "non-production": "Non-production",
 };
+
+export const profileLabels: Record<AccessProfile, string> = {
+  read: "Read",
+  write: "Write",
+  admin: "Admin",
+};
+
+export const profileDescriptions: Record<AccessProfile, string> = {
+  read: "Read every table and view.",
+  write: "Read, plus insert, update and delete rows.",
+  admin: "Write, plus create, alter and drop objects.",
+};
+
+/** The profiles in their order, from the narrowest. */
+export const profileOrder: AccessProfile[] = ["read", "write", "admin"];
 
 export const defaultPorts: Record<DatabaseEngine, number> = {
   postgresql: 5432,

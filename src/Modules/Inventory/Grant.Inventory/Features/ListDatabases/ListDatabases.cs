@@ -35,6 +35,7 @@ public sealed record ListDatabases(DatabaseStatus Status, EnvironmentName? Envir
 /// <param name="EnvironmentKind">The environment's kind.</param>
 /// <param name="Hosting">Who runs the server.</param>
 /// <param name="Owners">Who answers for it.</param>
+/// <param name="Profiles">The access profiles it offers, in their order.</param>
 /// <param name="RetiredAt">When it was retired, or <see langword="null"/> while it is governed.</param>
 public sealed record DatabaseSummary(
     DatabaseId Id,
@@ -44,6 +45,7 @@ public sealed record DatabaseSummary(
     EnvironmentKind EnvironmentKind,
     DatabaseHosting Hosting,
     OwnersPayload Owners,
+    IReadOnlyList<AccessProfile> Profiles,
     DateTimeOffset? RetiredAt);
 
 /// <summary>Handles <see cref="ListDatabases"/>.</summary>
@@ -82,6 +84,7 @@ public sealed class ListDatabasesHandler(InventoryDbContext db) : IQueryHandler<
                 row.environment.Kind,
                 row.database.Hosting,
                 new OwnersPayload(row.database.OwnerUsers, row.database.OwnerGroups),
+                row.database.Profiles,
                 row.database.RetiredAt))
             .ToListAsync(cancellationToken);
     }

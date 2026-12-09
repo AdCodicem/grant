@@ -89,6 +89,18 @@ public sealed class ManagedDatabaseLifecycleTests
     }
 
     [Fact]
+    public void ChangeProfiles_should_throw_when_database_is_retired()
+    {
+        var database = Sales();
+        database.Retire(Now);
+
+        var change = () => database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin]));
+
+        change.Should().Throw<InvalidOperationException>();
+        database.Profiles.Should().Equal(AccessProfile.Read);
+    }
+
+    [Fact]
     public void Retire_should_throw_when_database_is_already_retired()
     {
         var database = Sales();
@@ -110,5 +122,6 @@ public sealed class ManagedDatabaseLifecycleTests
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
         connectionSecret: null,
-        DatabaseOwners.None);
+        DatabaseOwners.None,
+        OfferedProfiles.Create([AccessProfile.Read]));
 }

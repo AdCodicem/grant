@@ -2,7 +2,13 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { administrator, reader, renderApp, sales } from "../test/render";
+import {
+  administrator,
+  reader,
+  renderApp,
+  sales,
+  type SentRequest,
+} from "../test/render";
 
 async function choose(label: string, option: string) {
   await userEvent.click(screen.getByRole("combobox", { name: label }));
@@ -184,7 +190,68 @@ describe("DatabaseFormPage", () => {
         catalog: "sales",
         connectionSecret: null,
       });
+      expect(put?.headers["If-Match"]).toBe('"731"');
     });
+  });
+
+  it("offers to reload when someone else changed the database, keeping the input until then", async () => {
+    // The host as another administrator leaves it: renamed, at a newer version.
+    let current = sales;
+    const { requests, router } = renderApp(
+      `/databases/${sales.id}/edit`,
+      administrator,
+      [
+        ({ method, url }) =>
+          method === "GET" && url === `/api/inventory/databases/${sales.id}`
+            ? { status: 200, body: current }
+            : undefined,
+        ({ method, headers }: SentRequest) => {
+          if (method !== "PUT") {
+            return undefined;
+          }
+          return headers["If-Match"] === `"${current.version}"`
+            ? { status: 200, body: { version: "741" } }
+            : { status: 412, body: { title: "Version out of date" } };
+        },
+      ],
+    );
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    current = { ...sales, name: "Sales (theirs)", version: "740" };
+
+    await userEvent.clear(name);
+    await userEvent.type(name, "Sales (EU)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Someone else changed this database"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/nothing was saved/)).toBeInTheDocument();
+    expect(name).toHaveValue("Sales (EU)");
+    expect(router.state.location.pathname).toBe(`/databases/${sales.id}/edit`);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reload the latest version" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+        "Sales (theirs)",
+      );
+    });
+    expect(
+      screen.queryByText("Someone else changed this database"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/databases/${sales.id}`);
+    });
+    const puts = requests.filter((request) => request.method === "PUT");
+    expect(puts.map((put) => put.headers["If-Match"])).toEqual([
+      '"731"',
+      '"740"',
+    ]);
   });
 
   it("sends other users back to the list", async () => {

@@ -65,8 +65,29 @@ A database is edited or retired, never deleted. A retired database is listed
 apart, accepts no change (`409`) and no new request, and frees its endpoint: the
 same host, port and catalog can be registered again. Inventory administrators
 see every database; other users see the databases they could request, governed
-and owned, and get a `404` for the others. A change that races another answers
-`409`: read the database again, then retry.
+and owned, and get a `404` for the others.
+
+Reading a database, or listing databases or environments, gives each one a
+`version`, an opaque string (`"version": "1234"`); reading one database also
+answers it as a strong entity tag, `ETag: "1234"`. A change to something that
+exists names the version it was made from in `If-Match: "1234"`: editing a
+database, replacing its owners or its profiles, retiring it, and reclassifying
+an environment. Defining a new environment names none; naming one for an
+environment that does not exist answers `412`. A change without a version (or
+with `*`, a weak tag or a list) answers `428` (Version required); a change from
+a version someone else has changed since answers `412` (Version out of date)
+and changes nothing: read the resource again, then retry. An invalid payload
+still answers `400`, an unknown database `404` and a retired one `409`, whatever
+the version. A change that succeeds answers the new version, in `version` and as
+`ETag`:
+
+| Change | Answers |
+| --- | --- |
+| Edit | `200` `{ "version" }` |
+| Owners | `200` `{ "users", "groups", "version" }` |
+| Profiles | `200` `{ "profiles", "version" }` |
+| Retire | `200` `{ "retiredAt", "version" }` |
+| Environment | `201` when defined, `200` when reclassified, `{ "name", "kind", "version" }` |
 
 A database names the secret that holds Grant's privileged credential for its
 server (`"connectionSecret": "sales-production"`, a lowercase slug, or `null`),

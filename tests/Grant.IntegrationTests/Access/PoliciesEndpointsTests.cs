@@ -241,8 +241,7 @@ public sealed class PoliciesEndpointsTests(GrantApiFactory api) : IClassFixture<
     {
         using var admin = Client(Admin, roles: AdminRole);
         var database = await InventoryApi.RegisterAsync(admin, InventoryApi.SalesProduction());
-        using var retired = await admin.PostAsync($"{database}/retire", content: null, Cancellation);
-        retired.EnsureSuccessStatusCode();
+        await InventoryApi.RetireAsync(admin, database);
 
         using var response = await PutAsync(admin, PolicyOf(database), Policy());
 

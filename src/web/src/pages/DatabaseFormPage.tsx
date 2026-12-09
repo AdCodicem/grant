@@ -15,9 +15,10 @@ import {
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, errorMessage, isStaleVersion } from "../api/client";
 import {
   editDatabase,
   getDatabase,
@@ -28,6 +29,7 @@ import {
   type DatabaseEngine,
   type DatabaseHosting,
 } from "../api/inventory";
+import { StaleVersionAlert } from "../components/StaleVersionAlert";
 import {
   defaultPorts,
   engineLabels,
@@ -64,6 +66,22 @@ const fields = [
   "connectionSecret",
   "profiles",
 ] as const;
+
+function valuesOf(existing: DatabaseDetails | undefined): FormValues {
+  return {
+    name: existing?.name ?? "",
+    engine: existing?.engine ?? "postgresql",
+    environment: existing?.environment ?? "",
+    hosting: existing?.hosting ?? "self-managed",
+    host: existing?.host ?? "",
+    port: existing?.port ?? defaultPorts.postgresql,
+    catalog: existing?.catalog ?? "",
+    connectionSecret: existing?.connectionSecret ?? "",
+    ownerUsers: [],
+    ownerGroups: [],
+    profiles: ["read"],
+  };
+}
 
 /** Registers a database, or edits one when the route names it. */
 export function DatabaseFormPage() {
@@ -106,22 +124,13 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
     queryKey: ["environments"],
     queryFn: listEnvironments,
   });
-  const editing = existing !== undefined;
+  // The version the edit is made from: the one read when the form opened, or the latest once the
+  // user reloads it; a refetch never replaces it behind their back.
+  const [base, setBase] = useState(existing);
+  const editing = base !== undefined;
 
   const form = useForm<FormValues>({
-    initialValues: {
-      name: existing?.name ?? "",
-      engine: existing?.engine ?? "postgresql",
-      environment: existing?.environment ?? "",
-      hosting: existing?.hosting ?? "self-managed",
-      host: existing?.host ?? "",
-      port: existing?.port ?? defaultPorts.postgresql,
-      catalog: existing?.catalog ?? "",
-      connectionSecret: existing?.connectionSecret ?? "",
-      ownerUsers: [],
-      ownerGroups: [],
-      profiles: ["read"],
-    },
+    initialValues: valuesOf(existing),
     validate: {
       name: (value) => (value.trim() === "" ? "Name the database." : null),
       environment: (value) => (value === "" ? "Choose an environment." : null),
@@ -154,9 +163,9 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
             ? null
             : values.connectionSecret.trim(),
       };
-      if (existing !== undefined) {
-        await editDatabase(existing.id, attributes);
-        return existing.id;
+      if (base !== undefined) {
+        await editDatabase(base.id, base.version, attributes);
+        return base.id;
       }
       const created = await registerDatabase({
         ...attributes,
@@ -190,13 +199,45 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
       }
     },
   });
+  const reload = useMutation({
+    mutationFn: (id: string) =>
+      queryClient.query({
+        queryKey: ["database", id],
+        queryFn: () => getDatabase(id),
+        staleTime: 0,
+      }),
+    onSuccess: (latest) => {
+      setBase(latest);
+      form.setInitialValues(valuesOf(latest));
+      form.setValues(valuesOf(latest));
+      save.reset();
+    },
+  });
 
   return (
     <Stack gap="md" maw={640}>
       <Title order={1}>
-        {editing ? `Edit ${existing.name}` : "Register a database"}
+        {editing ? `Edit ${base.name}` : "Register a database"}
       </Title>
-      {save.isError && (
+      {editing && save.isError && isStaleVersion(save.error) && (
+        <StaleVersionAlert
+          title="Someone else changed this database"
+          reloading={reload.isPending}
+          onReload={() => {
+            reload.mutate(base.id);
+          }}
+        >
+          It changed since you opened this form, so nothing was saved. Your
+          changes are still below: reload the latest version, then make them
+          again.
+        </StaleVersionAlert>
+      )}
+      {reload.isError && (
+        <Alert color="red" title="The latest version could not be read">
+          {errorMessage(reload.error)}
+        </Alert>
+      )}
+      {save.isError && !isStaleVersion(save.error) && (
         <Alert
           color="red"
           title={
@@ -320,7 +361,7 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
             <Button
               variant="default"
               component={Link}
-              to={editing ? `/databases/${existing.id}` : "/databases"}
+              to={editing ? `/databases/${base.id}` : "/databases"}
             >
               Cancel
             </Button>

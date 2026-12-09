@@ -40,6 +40,7 @@ async function request<T>(
   method: Method,
   url: string,
   body?: unknown,
+  version?: string | null,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") {
@@ -47,6 +48,10 @@ async function request<T>(
   }
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
+  }
+  if (version !== undefined && version !== null) {
+    // The version the change was made from: the host refuses it once someone else changed the resource.
+    headers["If-Match"] = `"${version}"`;
   }
 
   const response = await fetch(url, {
@@ -81,9 +86,22 @@ async function readProblem(
 
 export const api = {
   get: <T>(url: string) => request<T>("GET", url),
-  post: <T>(url: string, body?: unknown) => request<T>("POST", url, body),
-  put: <T>(url: string, body: unknown) => request<T>("PUT", url, body),
+  post: <T>(url: string, body?: unknown, version?: string | null) =>
+    request<T>("POST", url, body, version),
+  put: <T>(url: string, body: unknown, version?: string | null) =>
+    request<T>("PUT", url, body, version),
 };
+
+/**
+ * Whether a change was refused because the resource changed since the version it was made from
+ * (`412`), or because the host knew a version the screen did not (`428`): either way, the screen
+ * reads the resource again before the user retries.
+ */
+export function isStaleVersion(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 412 || error.status === 428)
+  );
+}
 
 /** A readable message for any error a call throws. */
 export function errorMessage(error: unknown): string {

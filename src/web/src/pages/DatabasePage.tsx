@@ -14,15 +14,16 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, errorMessage, isStaleVersion } from "../api/client";
 import {
   getDatabase,
   retireDatabase,
   type DatabaseDetails,
 } from "../api/inventory";
+import { StaleVersionAlert } from "../components/StaleVersionAlert";
 import { ConnectionCheck } from "../inventory/ConnectionCheck";
 import { KindBadge } from "../inventory/KindBadge";
 import { engineLabels, hostingLabels } from "../inventory/labels";
@@ -132,9 +133,11 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
 
 function RetireButton({ database }: { database: DatabaseDetails }) {
   const [opened, { open, close }] = useDisclosure(false);
+  // The version the retirement is decided from: the database as shown when the dialog opened.
+  const [version, setVersion] = useState(database.version);
   const queryClient = useQueryClient();
   const retire = useMutation({
-    mutationFn: () => retireDatabase(database.id),
+    mutationFn: () => retireDatabase(database.id, version),
     onSuccess: async () => {
       close();
       await queryClient.invalidateQueries({ queryKey: ["databases"] });
@@ -147,10 +150,31 @@ function RetireButton({ database }: { database: DatabaseDetails }) {
       });
     },
   });
+  const reload = useMutation({
+    mutationFn: () =>
+      queryClient.query({
+        queryKey: ["database", database.id],
+        queryFn: () => getDatabase(database.id),
+        staleTime: 0,
+      }),
+    onSuccess: (latest) => {
+      setVersion(latest.version);
+      retire.reset();
+    },
+  });
 
   return (
     <>
-      <Button color="red" variant="light" onClick={open}>
+      <Button
+        color="red"
+        variant="light"
+        onClick={() => {
+          setVersion(database.version);
+          retire.reset();
+          reload.reset();
+          open();
+        }}
+      >
         Retire
       </Button>
       <Modal opened={opened} onClose={close} title={`Retire ${database.name}?`}>
@@ -160,8 +184,23 @@ function RetireButton({ database }: { database: DatabaseDetails }) {
             no change and no new request. Its endpoint can be registered again
             afterwards.
           </Text>
-          {retire.isError && (
+          {retire.isError && isStaleVersion(retire.error) && (
+            <StaleVersionAlert
+              title="Someone else changed this database"
+              reloading={reload.isPending}
+              onReload={() => {
+                reload.mutate();
+              }}
+            >
+              It changed since this page read it, so it was not retired. Reload
+              the latest version, check it, then retire it if you still mean to.
+            </StaleVersionAlert>
+          )}
+          {retire.isError && !isStaleVersion(retire.error) && (
             <Alert color="red">{errorMessage(retire.error)}</Alert>
+          )}
+          {reload.isError && (
+            <Alert color="red">{errorMessage(reload.error)}</Alert>
           )}
           <Group justify="end">
             <Button variant="default" onClick={close}>

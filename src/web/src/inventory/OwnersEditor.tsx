@@ -12,8 +12,13 @@ import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { errorMessage } from "../api/client";
-import { changeOwners, type DatabaseDetails } from "../api/inventory";
+import { errorMessage, isStaleVersion } from "../api/client";
+import {
+  changeOwners,
+  getDatabase,
+  type DatabaseDetails,
+} from "../api/inventory";
+import { StaleVersionAlert } from "../components/StaleVersionAlert";
 
 /** A database's owners; administrators replace them while the database is governed. */
 export function OwnersEditor({
@@ -27,8 +32,10 @@ export function OwnersEditor({
   const [editing, setEditing] = useState(false);
   const [users, setUsers] = useState(database.owners.users);
   const [groups, setGroups] = useState(database.owners.groups);
+  // The version the change is made from: the database as it was when editing started.
+  const [version, setVersion] = useState(database.version);
   const save = useMutation({
-    mutationFn: () => changeOwners(database.id, { users, groups }),
+    mutationFn: () => changeOwners(database.id, version, { users, groups }),
     onSuccess: async () => {
       setEditing(false);
       await queryClient.invalidateQueries({
@@ -36,6 +43,20 @@ export function OwnersEditor({
       });
       await queryClient.invalidateQueries({ queryKey: ["databases"] });
       notifications.show({ color: "green", message: "The owners were saved." });
+    },
+  });
+  const reload = useMutation({
+    mutationFn: () =>
+      queryClient.query({
+        queryKey: ["database", database.id],
+        queryFn: () => getDatabase(database.id),
+        staleTime: 0,
+      }),
+    onSuccess: (latest) => {
+      setUsers(latest.owners.users);
+      setGroups(latest.owners.groups);
+      setVersion(latest.version);
+      save.reset();
     },
   });
   const none =
@@ -55,6 +76,9 @@ export function OwnersEditor({
               onClick={() => {
                 setUsers(database.owners.users);
                 setGroups(database.owners.groups);
+                setVersion(database.version);
+                save.reset();
+                reload.reset();
                 setEditing(true);
               }}
             >
@@ -97,8 +121,25 @@ export function OwnersEditor({
               value={groups}
               onChange={setGroups}
             />
-            {save.isError && (
+            {save.isError && isStaleVersion(save.error) && (
+              <StaleVersionAlert
+                title="Someone else changed this database"
+                reloadLabel="Reload the latest owners"
+                reloading={reload.isPending}
+                onReload={() => {
+                  reload.mutate();
+                }}
+              >
+                It changed since you started editing the owners, so they were
+                not saved. Your list is still above: reload the latest owners,
+                then make your change again.
+              </StaleVersionAlert>
+            )}
+            {save.isError && !isStaleVersion(save.error) && (
               <Alert color="red">{errorMessage(save.error)}</Alert>
+            )}
+            {reload.isError && (
+              <Alert color="red">{errorMessage(reload.error)}</Alert>
             )}
             <Group>
               <Button

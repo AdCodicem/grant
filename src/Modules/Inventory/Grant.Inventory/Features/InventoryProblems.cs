@@ -31,12 +31,4 @@ internal static class InventoryProblems
             Detail = "A retired database accepts no change; register it again to govern it anew.",
             Status = StatusCodes.Status409Conflict,
         });
-
-    public static Conflict<ProblemDetails> ChangedConcurrently()
-        => TypedResults.Conflict(new ProblemDetails
-        {
-            Title = "Database changed concurrently",
-            Detail = "Someone else changed the database at the same time; read it again, then retry.",
-            Status = StatusCodes.Status409Conflict,
-        });
 }

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,7 @@ public sealed record ListDatabases(DatabaseStatus Status, EnvironmentName? Envir
 /// <param name="Owners">Who answers for it.</param>
 /// <param name="Profiles">The access profiles it offers, in their order.</param>
 /// <param name="RetiredAt">When it was retired, or <see langword="null"/> while it is governed.</param>
+/// <param name="Version">Its version, which a change of it sends back in <c>If-Match</c>.</param>
 public sealed record DatabaseSummary(
     DatabaseId Id,
     DatabaseName Name,
@@ -46,7 +48,8 @@ public sealed record DatabaseSummary(
     DatabaseHosting Hosting,
     OwnersPayload Owners,
     IReadOnlyList<AccessProfile> Profiles,
-    DateTimeOffset? RetiredAt);
+    DateTimeOffset? RetiredAt,
+    ResourceVersion Version);
 
 /// <summary>Handles <see cref="ListDatabases"/>.</summary>
 public sealed class ListDatabasesHandler(InventoryDbContext db) : IQueryHandler<ListDatabases, IReadOnlyList<DatabaseSummary>>
@@ -85,7 +88,8 @@ public sealed class ListDatabasesHandler(InventoryDbContext db) : IQueryHandler<
                 row.database.Hosting,
                 new OwnersPayload(row.database.OwnerUsers, row.database.OwnerGroups),
                 row.database.Profiles,
-                row.database.RetiredAt))
+                row.database.RetiredAt,
+                ResourceVersion.FromRowVersion(EF.Property<uint>(row.database, RowVersions.PropertyName))))
             .ToListAsync(cancellationToken);
     }
 }

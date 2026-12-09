@@ -88,14 +88,49 @@ public sealed class ProfilesEndpointsTests(GrantApiFactory api) : IClassFixture<
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
         api.Clock.Advance(TimeSpan.FromMinutes(5));
+        var read = await InventoryApi.TagAsync(client, database);
 
-        using var response = await client.PutAsJsonAsync($"{database}/profiles", new { profiles = new[] { "admin", "write" } }, TestContext.Current.CancellationToken);
+        using var response = await InventoryApi.PutAsync(client, $"{database}/profiles", new { profiles = new[] { "admin", "write" } }, read);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        Profiles(await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).Should().Equal("write", "admin");
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Profiles(body).Should().Equal("write", "admin");
+        var saved = $"\"{body.GetProperty("version").GetString()}\"";
+        saved.Should().NotBe(read).And.Be(response.Headers.ETag!.Tag);
         var details = await client.GetFromJsonAsync<JsonElement>(database, TestContext.Current.CancellationToken);
         Profiles(details).Should().Equal("write", "admin");
         details.GetProperty("modifiedAt").GetDateTimeOffset().Should().Be(GrantApiFactory.Now.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task ChangeProfiles_should_return_precondition_failed_when_the_version_is_stale()
+    {
+        using var client = api.CreateClient(Admin, AdminRole);
+        var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
+        var read = await InventoryApi.TagAsync(client, database);
+        (await InventoryApi.PutAsync(client, $"{database}/profiles", new { profiles = new[] { "read" } }, read)).EnsureSuccessStatusCode();
+
+        using var response = await InventoryApi.PutAsync(client, $"{database}/profiles", new { profiles = new[] { "admin" } }, read);
+
+        response.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        Profiles(await client.GetFromJsonAsync<JsonElement>(database, TestContext.Current.CancellationToken)).Should().Equal("read");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("*")]
+    [InlineData("W/\"731\"")]
+    public async Task ChangeProfiles_should_return_precondition_required_when_no_version_is_named(string? ifMatch)
+    {
+        using var client = api.CreateClient(Admin, AdminRole);
+        var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
+
+        using var response = await InventoryApi.PutAsync(client, $"{database}/profiles", new { profiles = new[] { "admin" } }, ifMatch);
+
+        response.StatusCode.Should().Be((HttpStatusCode)428);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        Profiles(await client.GetFromJsonAsync<JsonElement>(database, TestContext.Current.CancellationToken)).Should().Equal("read", "write");
     }
 
     [Fact]
@@ -128,7 +163,7 @@ public sealed class ProfilesEndpointsTests(GrantApiFactory api) : IClassFixture<
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
-        (await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        await InventoryApi.RetireAsync(client, database);
 
         using var response = await client.PutAsJsonAsync($"{database}/profiles", new { profiles = new[] { "admin" } }, TestContext.Current.CancellationToken);
 
@@ -154,7 +189,7 @@ public sealed class ProfilesEndpointsTests(GrantApiFactory api) : IClassFixture<
         using var client = api.CreateClient(Admin, AdminRole);
         var production = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
         var staging = await InventoryApi.RegisterAsync(client, InventoryApi.SalesStaging());
-        (await client.PostAsync($"{staging}/retire", content: null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        await InventoryApi.RetireAsync(client, staging);
 
         await using var scope = api.Services.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
@@ -202,7 +237,7 @@ public sealed class ProfilesEndpointsTests(GrantApiFactory api) : IClassFixture<
             payload["host"] = "old-sales.staging.example";
             payload["owners"] = new { users = new[] { "carol" }, groups = Array.Empty<string>() };
         }));
-        (await client.PostAsync($"{retired}/retire", content: null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        await InventoryApi.RetireAsync(client, retired);
 
         await using var scope = api.Services.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();

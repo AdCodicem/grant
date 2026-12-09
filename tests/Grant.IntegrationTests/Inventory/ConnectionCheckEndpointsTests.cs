@@ -237,7 +237,7 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await RegisterPostgreSqlAsync(client, "pg-retired");
-        await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(client, database);
 
         var response = await client.PostAsync($"{database}/connection-check", content: null, TestContext.Current.CancellationToken);
 

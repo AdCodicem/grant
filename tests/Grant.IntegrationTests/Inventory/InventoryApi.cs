@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Grant.IntegrationTests.Inventory;
 
@@ -54,10 +55,56 @@ internal static class InventoryApi
         return response.Headers.Location!.ToString();
     }
 
+    /// <summary>Defines an environment, or changes its kind from its current version.</summary>
     public static async Task DefineEnvironmentAsync(HttpClient client, string name, string kind)
     {
-        using var response = await client.PutAsJsonAsync($"{Environments}/{name}", new { kind }, TestContext.Current.CancellationToken);
+        using var response = await PutAsync(client, $"{Environments}/{name}", new { kind }, await EnvironmentTagAsync(client, name));
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Retires a database from its current version.</summary>
+    public static async Task RetireAsync(HttpClient client, string database)
+    {
+        using var response = await PostAsync(client, $"{database}/retire", await TagAsync(client, database));
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>The entity tag a single read of <paramref name="database"/> answers: its version, quoted.</summary>
+    public static async Task<string> TagAsync(HttpClient client, string database)
+    {
+        using var response = await client.GetAsync(database, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        return response.Headers.ETag!.Tag;
+    }
+
+    /// <summary>The version of an environment, from the list, as an entity tag; <see langword="null"/> when it is not defined.</summary>
+    public static async Task<string?> EnvironmentTagAsync(HttpClient client, string name)
+    {
+        var environments = await client.GetFromJsonAsync<JsonElement>(Environments, TestContext.Current.CancellationToken);
+        return environments.EnumerateArray()
+            .Where(environment => environment.GetProperty("name").GetString() == name)
+            .Select(environment => $"\"{environment.GetProperty("version").GetString()}\"")
+            .FirstOrDefault();
+    }
+
+    /// <summary>A <c>PUT</c> of <paramref name="body"/> with <paramref name="ifMatch"/> as sent, or without the header.</summary>
+    public static Task<HttpResponseMessage> PutAsync(HttpClient client, string url, object body, string? ifMatch)
+        => SendAsync(client, HttpMethod.Put, url, JsonContent.Create(body), ifMatch);
+
+    /// <summary>A <c>POST</c> without a body, with <paramref name="ifMatch"/> as sent, or without the header.</summary>
+    public static Task<HttpResponseMessage> PostAsync(HttpClient client, string url, string? ifMatch)
+        => SendAsync(client, HttpMethod.Post, url, content: null, ifMatch);
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, HttpContent? content, string? ifMatch)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+        if (ifMatch is not null)
+        {
+            // Without validation: the tests also send what a well-behaved client never would.
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     private static Dictionary<string, object?> Payload(Dictionary<string, object?> payload, Action<Dictionary<string, object?>>? change)

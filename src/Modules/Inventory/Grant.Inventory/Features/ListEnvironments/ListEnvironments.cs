@@ -1,5 +1,6 @@
 using Grant.Inventory.Features.DefineEnvironment;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,9 @@ public sealed class ListEnvironmentsHandler(InventoryDbContext db) : IQueryHandl
         => await db.Environments
             .AsNoTracking()
             .OrderBy(environment => environment.Name)
-            .Select(environment => new EnvironmentDetails(environment.Name, environment.Kind))
+            .Select(environment => new EnvironmentDetails(
+                environment.Name,
+                environment.Kind,
+                ResourceVersion.FromRowVersion(EF.Property<uint>(environment, RowVersions.PropertyName))))
             .ToListAsync(cancellationToken);
 }

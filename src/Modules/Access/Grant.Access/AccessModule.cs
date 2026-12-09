@@ -1,8 +1,19 @@
+using Grant.Access.Features.ApproveRequest;
+using Grant.Access.Features.CancelRequest;
 using Grant.Access.Features.ChangeDatabasePolicy;
 using Grant.Access.Features.ChangeKindPolicy;
 using Grant.Access.Features.GetDatabasePolicy;
+using Grant.Access.Features.GetRequest;
+using Grant.Access.Features.ListApprovals;
+using Grant.Access.Features.ListDatabaseGrants;
 using Grant.Access.Features.ListKindPolicies;
+using Grant.Access.Features.ListMyRequests;
+using Grant.Access.Features.RefuseRequest;
+using Grant.Access.Features.RelinquishGrant;
 using Grant.Access.Features.RemoveDatabasePolicy;
+using Grant.Access.Features.RevokeGrant;
+using Grant.Access.Features.SubmitRequest;
+using Grant.Access.Features.SweepRequests;
 using Grant.Access.Persistence;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
@@ -42,12 +53,18 @@ public static class AccessModule
     }
 
     /// <summary>
-    /// Registers the module: data access and authorization policies. Handlers are found by Mediator;
-    /// the host registers an <see cref="SharedKernel.Identity.ICurrentUser"/>.
+    /// Registers the module: data access, settings, the background sweep of lapses and expiries, and
+    /// authorization policies. Handlers are found by Mediator; the host registers an
+    /// <see cref="SharedKernel.Identity.ICurrentUser"/>.
     /// </summary>
     public static IServiceCollection AddAccessModule(this IServiceCollection services)
     {
         services.AddAccessData();
+        services.AddOptions<AccessOptions>()
+            .BindConfiguration(AccessOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHostedService<RequestSweeper>();
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadPolicy, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(KindPoliciesWritePolicy, policy => policy.RequireRole(InventoryRoles.Administrator));
@@ -63,6 +80,16 @@ public static class AccessModule
         group.MapGetDatabasePolicy();
         group.MapChangeDatabasePolicy();
         group.MapRemoveDatabasePolicy();
+        group.MapSubmitRequest();
+        group.MapListMyRequests();
+        group.MapGetRequest();
+        group.MapApproveRequest();
+        group.MapRefuseRequest();
+        group.MapCancelRequest();
+        group.MapRelinquishGrant();
+        group.MapRevokeGrant();
+        group.MapListApprovals();
+        group.MapListDatabaseGrants();
         return api;
     }
 

@@ -18,6 +18,12 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     /// <summary>The databases' own policies.</summary>
     public DbSet<DatabasePolicy> DatabasePolicies => Set<DatabasePolicy>();
 
+    /// <summary>The access requests, and the grants they became.</summary>
+    public DbSet<AccessRequest> Requests => Set<AccessRequest>();
+
+    /// <summary>The requests' histories.</summary>
+    public DbSet<RequestEvent> RequestEvents => Set<RequestEvent>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

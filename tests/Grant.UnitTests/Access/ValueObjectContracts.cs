@@ -22,3 +22,29 @@ public sealed class RequiredApprovalsContract : ValueObjectContract<RequiredAppr
 
     protected override bool DerivesRejectedValues => true;
 }
+
+public sealed class AccessRequestIdContract : ValueObjectContract<AccessRequestId, Guid>
+{
+    protected override IEnumerable<Guid> AcceptedValues => [new Guid("0194f0c2-7a10-7d2e-8b3c-4d5e6f708192")];
+
+    // Any identifier is accepted: AccessRequestId.New makes them, the database keeps them.
+    protected override IEnumerable<Guid> RejectedValues => [];
+}
+
+public sealed class RequestReasonContract : ValueObjectContract<RequestReason, string>
+{
+    protected override IEnumerable<string> AcceptedValues => ["Investigate INC-4211", "  Monthly report  "];
+
+    protected override IEnumerable<string> RejectedValues => ["", "   ", new string('x', 1001)];
+
+    protected override bool DerivesRejectedValues => true;
+}
+
+public sealed class DecisionCommentContract : ValueObjectContract<DecisionComment, string>
+{
+    protected override IEnumerable<string> AcceptedValues => ["Read is enough.", " Not for production. "];
+
+    protected override IEnumerable<string> RejectedValues => ["", "  ", new string('x', 1001)];
+
+    protected override bool DerivesRejectedValues => true;
+}

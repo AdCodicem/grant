@@ -123,6 +123,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Authentication:Oidc:ClientId", FakeIdentityProvider.ClientId);
         builder.UseSetting("DataProtection:Certificate:Path", TestCertificate.Shared.PfxPath);
         builder.UseSetting("DataProtection:Certificate:Password", TestCertificate.Shared.Password);
+        // Tests record lapses and expiries by sending SweepRequests themselves, when they choose.
+        builder.UseSetting("Access:SweepEnabled", "false");
 
         builder.ConfigureTestServices(services =>
         {

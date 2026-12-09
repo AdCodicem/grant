@@ -16,7 +16,7 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209192200_ApprovalPolicies";
+    public override string LastMigrationId => "20261209193857_AccessRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,134 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Grant.Access.Domain.AccessRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("ApprovalsReceived")
+                    .HasColumnType("integer");
+
+                b.Property<TimeSpan?>("AutoApprovalMaxDuration")
+                    .HasColumnType("interval");
+
+                b.Property<string>("AutoApprovalUpTo")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("ClosedAs")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<Guid>("DatabaseId")
+                    .HasColumnType("uuid");
+
+                b.Property<TimeSpan>("Duration")
+                    .HasColumnType("interval");
+
+                b.Property<DateTimeOffset?>("GrantEnd")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("GrantStart")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("LapsesAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ModifiedBy")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<TimeSpan>("PolicyMaxDuration")
+                    .HasColumnType("interval");
+
+                b.Property<string>("PolicySource")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Profile")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset?>("RequestedStart")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Requester")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<int>("RequiredApprovals")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("GrantEnd")
+                    .HasDatabaseName("IX_requests_open_GrantEnd")
+                    .HasFilter("\"Status\" = 'Approved' AND \"ClosedAs\" IS NULL");
+
+                b.HasIndex("LapsesAt")
+                    .HasDatabaseName("IX_requests_pending_LapsesAt")
+                    .HasFilter("\"Status\" = 'Pending'");
+
+                b.HasIndex("DatabaseId", "Requester")
+                    .IsUnique()
+                    .HasDatabaseName("IX_requests_one_open_per_requester_and_database")
+                    .HasFilter("\"Status\" = 'Pending' OR (\"Status\" = 'Approved' AND \"ClosedAs\" IS NULL)");
+
+                b.HasIndex("DatabaseId", "Status");
+
+                b.HasIndex("Requester", "SubmittedAt");
+
+                b.ToTable("requests", "access", t =>
+                    {
+                        t.HasCheckConstraint("CK_AccessRequest_AutoApproval", "(\"AutoApprovalUpTo\" IS NULL) = (\"AutoApprovalMaxDuration\" IS NULL)");
+
+                        t.HasCheckConstraint("CK_AccessRequest_Closed", "(\"ClosedAs\" IS NULL) = (\"ClosedAt\" IS NULL)");
+
+                        t.HasCheckConstraint("CK_AccessRequest_Grant", "(\"Status\" = 'Approved') = (\"GrantStart\" IS NOT NULL AND \"GrantEnd\" IS NOT NULL)");
+                    });
+            });
 
         modelBuilder.Entity("Grant.Access.Domain.DatabasePolicy", b =>
             {
@@ -127,6 +255,56 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_KindPolicy_AutoApproval", "(\"AutoApprovalUpTo\" IS NULL) = (\"AutoApprovalMaxDuration\" IS NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Grant.Access.Domain.RequestEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Actor")
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Sequence")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RequestId", "Sequence")
+                    .IsUnique();
+
+                b.ToTable("request_events", "access");
+            });
+
+        modelBuilder.Entity("Grant.Access.Domain.RequestEvent", b =>
+            {
+                b.HasOne("Grant.Access.Domain.AccessRequest", null)
+                    .WithMany("History")
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Grant.Access.Domain.AccessRequest", b =>
+            {
+                b.Navigation("History");
             });
 #pragma warning restore 612, 618
     }

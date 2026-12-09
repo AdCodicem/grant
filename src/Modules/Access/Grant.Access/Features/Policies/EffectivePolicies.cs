@@ -9,9 +9,11 @@ namespace Grant.Access.Features.Policies;
 /// <summary>Which policy decides a database's requests: its own, else its kind's, else the kind's default.</summary>
 internal static class EffectivePolicies
 {
-    public static async Task<ApprovalPolicy> ForAsync(this AccessDbContext db, RequestableDatabase database, CancellationToken cancellationToken)
-        => (await db.DatabasePolicies.AsNoTracking().FirstOrDefaultAsync(policy => policy.DatabaseId == database.Id, cancellationToken))?.Policy
-            ?? await db.ForKindAsync(database.EnvironmentKind, cancellationToken);
+    /// <summary>The policy in force for <paramref name="database"/>, and where it comes from.</summary>
+    public static async Task<(ApprovalPolicy Policy, PolicySource Source)> InForceAsync(this AccessDbContext db, RequestableDatabase database, CancellationToken cancellationToken)
+        => await db.DatabasePolicies.AsNoTracking().FirstOrDefaultAsync(policy => policy.DatabaseId == database.Id, cancellationToken) is { } own
+            ? (own.Policy, PolicySource.Database)
+            : (await db.ForKindAsync(database.EnvironmentKind, cancellationToken), PolicySource.EnvironmentKind);
 
     public static async Task<ApprovalPolicy> ForKindAsync(this AccessDbContext db, EnvironmentKind kind, CancellationToken cancellationToken)
         => (await db.KindPolicies.AsNoTracking().FirstOrDefaultAsync(policy => policy.Kind == kind, cancellationToken))?.Policy

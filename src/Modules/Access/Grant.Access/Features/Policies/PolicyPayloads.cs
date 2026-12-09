@@ -42,18 +42,6 @@ public sealed record PolicyPayload(RequiredApprovals Approvals, AccessDuration M
     }
 }
 
-/// <summary>Where a database's policy comes from.</summary>
-public enum PolicySource
-{
-    /// <summary>The database follows its environment kind's policy.</summary>
-    [JsonStringEnumMemberName("environment-kind")]
-    EnvironmentKind = 1,
-
-    /// <summary>The database has its own policy.</summary>
-    [JsonStringEnumMemberName("database")]
-    Database = 2,
-}
-
 /// <summary>An environment kind's policy.</summary>
 /// <param name="Kind">The environment kind.</param>
 /// <param name="Approvals">How many distinct owners approve a request.</param>

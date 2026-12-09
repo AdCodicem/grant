@@ -29,6 +29,16 @@ an interactive reference at `/scalar`.
 | `GET` | `/api/access/databases/{id}/policy` | signed in | Reads the approval policy that decides a database's requests |
 | `PUT` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Gives a database its own approval policy, or replaces it |
 | `DELETE` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Removes a database's own policy: it follows its kind's again |
+| `POST` | `/api/access/requests` | signed in | Asks for access to a database |
+| `GET` | `/api/access/requests` | signed in | Lists the caller's own requests and grants, newest first |
+| `GET` | `/api/access/requests/{id}` | requester, owner of the database, or `grant-inventory-admin` role | Reads a request and its history |
+| `POST` | `/api/access/requests/{id}/approve` | owner of the database, not the requester | Approves a pending request (`{ "comment": "..." }`, optional) |
+| `POST` | `/api/access/requests/{id}/refuse` | owner of the database, not the requester | Refuses a pending request (`{ "comment": "..." }`, required) |
+| `POST` | `/api/access/requests/{id}/cancel` | requester | Cancels a pending request |
+| `POST` | `/api/access/requests/{id}/relinquish` | requester | Gives a scheduled or active grant up |
+| `POST` | `/api/access/requests/{id}/revoke` | owner of the database, or `grant-inventory-admin` role | Revokes a scheduled or active grant (`{ "reason": "..." }`, required) |
+| `GET` | `/api/access/approvals` | signed in | Lists the pending requests the caller may decide, oldest first |
+| `GET` | `/api/access/databases/{id}/grants` | owner of the database, or `grant-inventory-admin` role | Lists a database's scheduled and active grants |
 | `GET` | `/api/identity/people` | signed in | Finds people who signed in: `?search=` by name, email or subject, repeated `?subject=` by subject |
 
 Enumerations travel as lowercase names:
@@ -137,6 +147,47 @@ or removal of a stored policy sends it back in `If-Match`: without it the answer
 is `428`, with an outdated one `412`; read the policy again, then retry. A
 default policy, or a database following its kind, has no version: send no
 `If-Match` to store the first one.
+
+## Requests and grants
+
+A request names a database, a profile it offers, a duration within its
+policy's longest, a reason, and optionally a start up to 30 days ahead:
+`{ "databaseId": "...", "profile": "read", "duration": "04:00:00", "reason": "INC-4211", "start": null }`.
+Without a start, the grant starts at approval; with one, it covers the window
+from the start for the duration, or what remains of it when approved late. The
+policy in force at submission judges it and stays with it (`policy`): when it
+approves the request alone, the answer is already `approved`.
+
+| `status` | Means |
+| --- | --- |
+| `pending` | Waiting for its approvals (`approvalsReceived` of `policy.approvals`) |
+| `approved` | A grant: see `grant` |
+| `refused` | An owner refused it, with a comment |
+| `cancelled` | Its requester withdrew it |
+| `lapsed` | No one decided it within 24 hours (configurable), or before the end of its scheduled window |
+
+| `grant.state` | Means |
+| --- | --- |
+| `scheduled` | Approved; its window has not started |
+| `active` | Inside its window, from `grant.start` to `grant.end` |
+| `expired` | Past `grant.end` |
+| `relinquished` | Its requester gave it up |
+| `revoked` | An owner or an inventory administrator ended it, with a reason |
+
+Lapses and expiries follow the clock: a request reads `lapsed` or `expired` the
+moment its deadline passes, before the background sweep records it in its
+`history`. `actions` lists what the caller may do now: `approve`, `refuse`,
+`cancel`, `relinquish`, `revoke`.
+
+An owner approves when a user the database names, or a member of a group it
+names as their session says; never their own request, never twice, and with
+two approvals two different owners decide. Inventory administrators approve only
+the databases they own. A requester has at most one pending, scheduled or active
+request per database (`409`). A request that no owner but the requester could
+approve, a database without an owner and a retired database are refused
+(`409`); retiring a database ends no grant, but its pending requests are no
+longer decided. A request that changed at the same time answers `409`: read it
+again.
 
 ## People
 

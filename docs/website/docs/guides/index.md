@@ -26,6 +26,9 @@ an account that may change the schema, then start the image with:
 | `ConnectionSecrets__<name>__Hosts__0`, `__1`, ... | The servers the secret may be used against, one per entry: `host` (any port) or `host:port`, an IPv6 address in brackets (`[fd00::12]` or `[fd00::12]:5432`); or one comma-separated `ConnectionSecrets__<name>__Hosts`. Compared exactly with a database's host and port, case aside: no name is resolved, no wildcard expanded. A secret that names none is used nowhere |
 | `ConnectionSecrets__<name>__Username`, `__Password` | Grant's privileged account on a governed server, for the databases whose `connectionSecret` is `<name>` |
 | `ConnectionSecrets__<name>__TrustServerCertificate` | `true` to accept a certificate Grant cannot validate (a self-signed one); the connection is still encrypted; default `false` |
+| `Access__PendingRequestLifetime` | How long a request without a start waits for a decision before it lapses, from `00:15:00` to `30.00:00:00`; default `1.00:00:00` (24 hours) |
+| `Access__SweepEnabled` | `false` to stop this replica from recording lapses and expiries in the background; reads derive them anyway; default `true`. Several replicas may sweep together |
+| `Access__SweepInterval` | How often the sweep runs, from `00:00:05` to `01:00:00`; default `00:01:00` |
 
 Set the `ConnectionSecrets__*` values from your platform's secret store, never
 in a file. Grant reads them when an administrator checks a connection, and keeps

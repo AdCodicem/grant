@@ -42,7 +42,7 @@ public sealed class ChangeDatabasePolicyHandler(AccessDbContext db, ISender send
             return new DatabaseNotFound();
         }
 
-        if (!command.Caller.IsAdministrator && !command.Caller.Owns(database))
+        if (!command.Caller.MayChangePolicyOf(database))
         {
             return new NotAnOwner();
         }

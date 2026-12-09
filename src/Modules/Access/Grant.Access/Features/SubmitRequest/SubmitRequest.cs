@@ -70,7 +70,10 @@ public sealed class SubmitRequestHandler(AccessDbContext db, ISender sender, Tim
             return new DatabaseNotRequestable("The database has no owner to approve requests.");
         }
 
-        var (policy, source) = await db.InForceAsync(database, cancellationToken);
+        var (inForce, source) = await db.InForceAsync(database, cancellationToken);
+
+        // No one is approved by a policy they may change: an owner or an administrator waits for another owner.
+        var policy = caller.MayChangePolicyOf(database) ? inForce.WithoutAutoApproval() : inForce;
         var now = clock.GetUtcNow();
         if (Validate(asked, database, policy, now) is { Count: > 0 } errors)
         {

@@ -17,6 +17,12 @@ public sealed record Caller(UserId Id, IReadOnlyList<GroupName> Groups, bool IsA
     public bool Owns(RequestableDatabase database) => database.IsOwnedBy(Id, Groups);
 
     /// <summary>
+    /// Whether the caller may change the policy in force for <paramref name="database"/>: its
+    /// owners give it its own, administrators that and every kind's.
+    /// </summary>
+    public bool MayChangePolicyOf(RequestableDatabase database) => IsAdministrator || Owns(database);
+
+    /// <summary>
     /// Whether the caller may see <paramref name="database"/>: administrators see every database,
     /// other users those they could request, as the inventory shows them.
     /// </summary>

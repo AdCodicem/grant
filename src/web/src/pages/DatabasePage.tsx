@@ -97,7 +97,12 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
           </Group>
         </Stack>
         <Group>
-          {requestable && <RequestAccessButton database={database} />}
+          {requestable && (
+            <RequestAccessButton
+              database={database}
+              mayChangePolicy={mayManageAccess}
+            />
+          )}
           {canChange && (
             <>
               <Button
@@ -158,7 +163,13 @@ function owns(user: SessionUser | null, database: DatabaseDetails): boolean {
   );
 }
 
-function RequestAccessButton({ database }: { database: DatabaseDetails }) {
+function RequestAccessButton({
+  database,
+  mayChangePolicy,
+}: {
+  database: DatabaseDetails;
+  mayChangePolicy: boolean;
+}) {
   const [opened, { open, close }] = useDisclosure(false);
   return (
     <>
@@ -169,7 +180,11 @@ function RequestAccessButton({ database }: { database: DatabaseDetails }) {
         title={`Request access to ${database.name}`}
         size="lg"
       >
-        <RequestAccessForm database={database} onCancel={close} />
+        <RequestAccessForm
+          database={database}
+          mayChangePolicy={mayChangePolicy}
+          onCancel={close}
+        />
       </Modal>
     </>
   );

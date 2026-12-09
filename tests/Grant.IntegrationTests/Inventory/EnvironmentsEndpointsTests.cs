@@ -39,7 +39,8 @@ public sealed class EnvironmentsEndpointsTests(GrantApiFactory api) : IClassFixt
         using var client = api.CreateClient(Admin, AdminRole);
         await InventoryApi.DefineEnvironmentAsync(client, "demo", "non-production");
 
-        var response = await client.PutAsJsonAsync($"{Environments}/demo", new { kind = "production" }, TestContext.Current.CancellationToken);
+        var response = await InventoryApi.PutAsync(
+            client, $"{Environments}/demo", new { kind = "production" }, await InventoryApi.EnvironmentTagAsync(client, "demo"));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var environments = await client.GetFromJsonAsync<JsonElement>(Environments, TestContext.Current.CancellationToken);

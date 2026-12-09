@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, errorMessage } from "./client";
+import { api, ApiError, errorMessage, isStaleVersion } from "./client";
 import { getSessionUser, signOut } from "./session";
 
 function answer(
@@ -71,6 +71,28 @@ describe("api client", () => {
     });
 
     expect(error.fieldErrors("host")).toEqual(["Not a valid HostName."]);
+  });
+
+  it("sends the version a change is made from as a strong entity tag", async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      () => Promise.resolve(new Response(null, { status: 204 })),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    await api.put("/api/x", {}, "731");
+    await api.post("/api/y");
+
+    const headers = (call: number) =>
+      fetch.mock.calls[call]?.[1]?.headers as Record<string, string>;
+    expect(headers(0)["If-Match"]).toBe('"731"');
+    expect(headers(1)["If-Match"]).toBeUndefined();
+  });
+
+  it("tells a stale version from other refusals", () => {
+    expect(isStaleVersion(new ApiError(412, undefined))).toBe(true);
+    expect(isStaleVersion(new ApiError(428, undefined))).toBe(true);
+    expect(isStaleVersion(new ApiError(409, undefined))).toBe(false);
+    expect(isStaleVersion(new Error("Offline"))).toBe(false);
   });
 
   it("describes errors that are not the host's", () => {

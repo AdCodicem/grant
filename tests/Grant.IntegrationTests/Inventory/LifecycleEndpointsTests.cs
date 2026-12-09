@@ -39,9 +39,9 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
 
-        var response = await client.PutAsJsonAsync(database, EditedSales, TestContext.Current.CancellationToken);
+        var response = await InventoryApi.PutAsync(client, database, EditedSales, await InventoryApi.TagAsync(client, database));
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var details = await client.GetFromJsonAsync<JsonElement>(database, TestContext.Current.CancellationToken);
         details.GetProperty("name").GetString().Should().Be("Sales (EU)");
         details.GetProperty("environmentKind").GetString().Should().Be("non-production");
@@ -58,10 +58,11 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
         await InventoryApi.RegisterAsync(client, InventoryApi.SalesStaging());
 
-        var response = await client.PutAsJsonAsync(
+        var response = await InventoryApi.PutAsync(
+            client,
             database,
             new { name = "Sales", environment = "production", hosting = "self-managed", host = "sales-db.staging.example", port = 1433, catalog = "sales", connectionSecret = (string?)null },
-            TestContext.Current.CancellationToken);
+            await InventoryApi.TagAsync(client, database));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
@@ -72,10 +73,11 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
 
-        var response = await client.PutAsJsonAsync(
+        var response = await InventoryApi.PutAsync(
+            client,
             database,
             new { name = "Sales", environment = "qa", hosting = "self-managed", host = "sales-db", port = 5432, catalog = "sales", connectionSecret = (string?)null },
-            TestContext.Current.CancellationToken);
+            await InventoryApi.TagAsync(client, database));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -109,9 +111,9 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
         api.Clock.Advance(TimeSpan.FromHours(1));
 
-        var response = await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        var response = await InventoryApi.PostAsync(client, $"{database}/retire", await InventoryApi.TagAsync(client, database));
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var active = await client.GetFromJsonAsync<JsonElement>(Databases, TestContext.Current.CancellationToken);
         active.GetArrayLength().Should().Be(0);
         var retired = await client.GetFromJsonAsync<JsonElement>($"{Databases}?status=retired", TestContext.Current.CancellationToken);
@@ -124,7 +126,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
-        await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(client, database);
 
         var response = await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
 
@@ -158,7 +160,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
-        await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(client, database);
 
         var response = await client.PutAsJsonAsync(database, EditedSales, TestContext.Current.CancellationToken);
 
@@ -172,7 +174,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
-        await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(client, database);
 
         var response = await client.PutAsJsonAsync(
             $"{database}/owners",
@@ -187,7 +189,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
     {
         using var client = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
-        await client.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(client, database);
 
         var response = await client.PostAsJsonAsync(Databases, InventoryApi.SalesProduction(), TestContext.Current.CancellationToken);
 
@@ -203,7 +205,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
         var retired = await InventoryApi.RegisterAsync(
             admin,
             InventoryApi.SalesProduction(payload => { payload["name"] = "Old sales"; payload["catalog"] = "sales_old"; }));
-        await admin.PostAsync($"{retired}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(admin, retired);
         using var reader = api.CreateClient("bob");
 
         var databases = await reader.GetFromJsonAsync<JsonElement>(Databases, TestContext.Current.CancellationToken);
@@ -237,7 +239,7 @@ public sealed class LifecycleEndpointsTests(GrantApiFactory api) : IClassFixture
     {
         using var admin = api.CreateClient(Admin, AdminRole);
         var database = await InventoryApi.RegisterAsync(admin, InventoryApi.SalesProduction());
-        await admin.PostAsync($"{database}/retire", content: null, TestContext.Current.CancellationToken);
+        await InventoryApi.RetireAsync(admin, database);
         using var reader = api.CreateClient("bob");
 
         var response = await reader.GetAsync(database, TestContext.Current.CancellationToken);

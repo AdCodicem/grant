@@ -14,12 +14,13 @@ import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, errorMessage, isStaleVersion } from "../api/client";
 import {
   defineEnvironment,
   listEnvironments,
   type EnvironmentKind,
 } from "../api/inventory";
+import { StaleVersionAlert } from "../components/StaleVersionAlert";
 import { KindBadge } from "../inventory/KindBadge";
 import { kindLabels, options } from "../inventory/labels";
 import { useSession } from "../session/useSession";
@@ -73,6 +74,10 @@ export function EnvironmentsPage() {
 
 function DefineEnvironmentForm() {
   const queryClient = useQueryClient();
+  const environments = useQuery({
+    queryKey: ["environments"],
+    queryFn: listEnvironments,
+  });
   const form = useForm<{ name: string; kind: EnvironmentKind }>({
     initialValues: { name: "", kind: "non-production" },
     validate: {
@@ -81,8 +86,15 @@ function DefineEnvironmentForm() {
     },
   });
   const define = useMutation({
-    mutationFn: (values: { name: string; kind: EnvironmentKind }) =>
-      defineEnvironment(values.name.trim(), values.kind),
+    mutationFn: (values: { name: string; kind: EnvironmentKind }) => {
+      const name = values.name.trim();
+      // Changing the kind of an environment sends the version this page read; defining one
+      // sends none. The host compares slugs in lowercase.
+      const existing = environments.data?.find(
+        (environment) => environment.name === name.toLowerCase(),
+      );
+      return defineEnvironment(name, values.kind, existing?.version ?? null);
+    },
     onSuccess: async (environment) => {
       form.reset();
       await queryClient.invalidateQueries({ queryKey: ["environments"] });
@@ -99,6 +111,17 @@ function DefineEnvironmentForm() {
           "A slug is lowercase letters and digits, separated by single hyphens.",
         );
       }
+    },
+  });
+  const reload = useMutation({
+    mutationFn: () =>
+      queryClient.query({
+        queryKey: ["environments"],
+        queryFn: listEnvironments,
+        staleTime: 0,
+      }),
+    onSuccess: () => {
+      define.reset();
     },
   });
 
@@ -126,12 +149,34 @@ function DefineEnvironmentForm() {
           Define or reclassify
         </Button>
       </Group>
+      {define.isError && isStaleVersion(define.error) && (
+        <Stack mt="sm">
+          <StaleVersionAlert
+            title="Someone else changed this environment"
+            reloadLabel="Reload the environments"
+            reloading={reload.isPending}
+            onReload={() => {
+              reload.mutate();
+            }}
+          >
+            It was defined or reclassified since this page read the
+            environments, so nothing was saved. Your entry is still in the form:
+            reload the environments, check its kind, then try again.
+          </StaleVersionAlert>
+        </Stack>
+      )}
       {define.isError &&
+        !isStaleVersion(define.error) &&
         !(define.error instanceof ApiError && define.error.status === 400) && (
           <Alert color="red" mt="sm">
             {errorMessage(define.error)}
           </Alert>
         )}
+      {reload.isError && (
+        <Alert color="red" mt="sm">
+          {errorMessage(reload.error)}
+        </Alert>
+      )}
     </form>
   );
 }

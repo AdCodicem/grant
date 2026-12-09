@@ -2,6 +2,7 @@ using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Concurrency;
 using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 using Mediator;
@@ -32,6 +33,7 @@ public sealed record GetDatabase(DatabaseId Id, bool Administrator) : IQuery<Dat
 /// <param name="CreatedAt">When it was registered.</param>
 /// <param name="ModifiedBy">Who changed it last.</param>
 /// <param name="ModifiedAt">When it was changed last.</param>
+/// <param name="Version">Its version, which a change of it sends back in <c>If-Match</c>.</param>
 public sealed record DatabaseDetails(
     DatabaseId Id,
     DatabaseName Name,
@@ -49,7 +51,8 @@ public sealed record DatabaseDetails(
     UserId CreatedBy,
     DateTimeOffset CreatedAt,
     UserId ModifiedBy,
-    DateTimeOffset ModifiedAt);
+    DateTimeOffset ModifiedAt,
+    ResourceVersion Version);
 
 /// <summary>Handles <see cref="GetDatabase"/>.</summary>
 public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<GetDatabase, DatabaseDetails?>
@@ -77,6 +80,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
                 database.CreatedBy,
                 database.CreatedAt,
                 database.ModifiedBy,
-                database.ModifiedAt))
+                database.ModifiedAt,
+                ResourceVersion.FromRowVersion(EF.Property<uint>(database, RowVersions.PropertyName))))
             .FirstOrDefaultAsync(cancellationToken);
 }

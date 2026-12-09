@@ -1,5 +1,6 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,14 +8,16 @@ namespace Grant.Inventory.Features.RetireDatabase;
 
 /// <summary>Retires a database: it stays in the inventory, accepts no change and no new request.</summary>
 /// <param name="Id">The database's identifier.</param>
-public sealed record RetireDatabase(DatabaseId Id) : ICommand<RetireDatabaseOutcome>;
+/// <param name="Version">The version the retirement was decided from, or <see langword="null"/> when the client named none.</param>
+public sealed record RetireDatabase(DatabaseId Id, ResourceVersion? Version) : ICommand<RetireDatabaseOutcome>;
 
 /// <summary>The database is now retired.</summary>
 /// <param name="RetiredAt">When.</param>
-public sealed record DatabaseRetiredNow(DateTimeOffset RetiredAt);
+/// <param name="Version">Its version from now on.</param>
+public sealed record DatabaseRetiredNow(DateTimeOffset RetiredAt, ResourceVersion Version);
 
 /// <summary>What retiring a database did.</summary>
-public union RetireDatabaseOutcome(DatabaseRetiredNow, DatabaseNotFound, DatabaseRetired, DatabaseChangedConcurrently);
+public union RetireDatabaseOutcome(DatabaseRetiredNow, DatabaseNotFound, DatabaseRetired, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="RetireDatabase"/>.</summary>
 public sealed class RetireDatabaseHandler(InventoryDbContext db, TimeProvider timeProvider)
@@ -33,8 +36,18 @@ public sealed class RetireDatabaseHandler(InventoryDbContext db, TimeProvider ti
             return new DatabaseRetired();
         }
 
+        if (command.Version is not { } expected)
+        {
+            return new VersionRequired();
+        }
+
+        if (expected != db.VersionOf(database))
+        {
+            return new VersionStale();
+        }
+
         var now = timeProvider.GetUtcNow();
         database.Retire(now);
-        return await db.TrySaveAsync(cancellationToken) ? new DatabaseRetiredNow(now) : new DatabaseChangedConcurrently();
+        return await db.TrySaveAsync(cancellationToken) ? new DatabaseRetiredNow(now, db.VersionOf(database)) : new VersionStale();
     }
 }

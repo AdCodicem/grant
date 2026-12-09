@@ -2,9 +2,45 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import type { DatabaseDetails } from "../api/inventory";
 import { administrator, reader, renderApp, sales } from "../test/render";
 
 const path = `/databases/${sales.id}`;
+
+/**
+ * A host that keeps the database's version: a change sent from another version than the current
+ * one answers 412. Tests replace `host.current` to play another administrator's change.
+ */
+function versionedHost(method: string, action: string, answer: unknown) {
+  const host: { current: DatabaseDetails } = { current: sales };
+  const handlers: Parameters<typeof renderApp>[2] = [
+    ({ method: sent, url }) =>
+      sent === "GET" && url === `/api/inventory/databases/${sales.id}`
+        ? { status: 200, body: host.current }
+        : undefined,
+    ({ method: sent, url, headers }) => {
+      if (sent !== method || !url.endsWith(action)) {
+        return undefined;
+      }
+      return headers["If-Match"] === `"${host.current.version}"`
+        ? { status: 200, body: answer }
+        : { status: 412, body: { title: "Version out of date" } };
+    },
+  ];
+  return { host, handlers };
+}
+
+function sentIfMatch(
+  requests: { method: string; url: string; headers: Record<string, string> }[],
+  method: string,
+  action: string,
+) {
+  return requests
+    .filter(
+      (request) => request.method === method && request.url.endsWith(action),
+    )
+    .map((request) => request.headers["If-Match"]);
+}
 
 describe("DatabasePage", () => {
   it("shows the attributes and owners", async () => {
@@ -102,6 +138,50 @@ describe("DatabasePage", () => {
         ),
       ).toBe(true);
     });
+    expect(sentIfMatch(requests, "POST", "/retire")).toEqual(['"731"']);
+  });
+
+  it("offers to reload before retiring when someone else changed the database", async () => {
+    const { host, handlers } = versionedHost("POST", "/retire", {
+      retiredAt: "2026-11-30T10:00:00Z",
+      version: "741",
+    });
+    const { requests } = renderApp(path, administrator, handlers);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Retire" }),
+    );
+    host.current = { ...sales, name: "Sales (theirs)", version: "740" };
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Retire" }),
+    );
+
+    expect(
+      await within(dialog).findByText("Someone else changed this database"),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/it was not retired/)).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Reload the latest version" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Sales (theirs)" }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(dialog).queryByText("Someone else changed this database"),
+      ).not.toBeInTheDocument();
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Retire" }),
+    );
+
+    await waitFor(() => {
+      expect(sentIfMatch(requests, "POST", "/retire")).toEqual([
+        '"731"',
+        '"740"',
+      ]);
+    });
   });
 
   it("replaces the owners", async () => {
@@ -133,7 +213,59 @@ describe("DatabasePage", () => {
         users: ["carol", "dave"],
         groups: ["sales-dba"],
       });
+      expect(put?.headers["If-Match"]).toBe('"731"');
     });
+  });
+
+  it("offers to reload the owners when someone else changed them, keeping the list until then", async () => {
+    const { host, handlers } = versionedHost("PUT", "/owners", {
+      users: ["dave", "erin"],
+      groups: [],
+      version: "741",
+    });
+    const { requests } = renderApp(path, administrator, handlers);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change owners" }),
+    );
+    host.current = {
+      ...sales,
+      owners: { users: ["erin"], groups: [] },
+      version: "740",
+    };
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Owner users" }),
+      "dave{enter}",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save owners" }));
+
+    expect(
+      await screen.findByText("Someone else changed this database"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("dave")).toBeInTheDocument();
+    expect(screen.getByText("carol")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reload the latest owners" }),
+    );
+
+    expect(await screen.findByText("erin")).toBeInTheDocument();
+    expect(screen.queryByText("dave")).not.toBeInTheDocument();
+    expect(screen.queryByText("carol")).not.toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Owner users" }),
+      "dave{enter}",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save owners" }));
+
+    await waitFor(() => {
+      expect(sentIfMatch(requests, "PUT", "/owners")).toEqual([
+        '"731"',
+        '"740"',
+      ]);
+    });
+    const puts = requests.filter((request) => request.url.endsWith("/owners"));
+    expect(puts[1]?.body).toEqual({ users: ["erin", "dave"], groups: [] });
   });
 
   it("shows the profiles the database offers", async () => {
@@ -177,6 +309,51 @@ describe("DatabasePage", () => {
       );
       expect(put?.body).toEqual({ profiles: ["read", "admin"] });
       expect(put?.headers["X-CSRF"]).toBe("1");
+      expect(put?.headers["If-Match"]).toBe('"731"');
+    });
+  });
+
+  it("offers to reload the profiles when someone else changed them", async () => {
+    const { host, handlers } = versionedHost("PUT", "/profiles", {
+      profiles: ["read", "admin"],
+      version: "741",
+    });
+    const { requests } = renderApp(path, administrator, handlers);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change profiles" }),
+    );
+    host.current = { ...sales, profiles: ["read"], version: "740" };
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Admin/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save profiles" }),
+    );
+
+    expect(
+      await screen.findByText("Someone else changed this database"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^Admin/ })).toBeChecked();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reload the latest profiles" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("checkbox", { name: /^Write/ }),
+      ).not.toBeChecked();
+    });
+    expect(screen.getByRole("checkbox", { name: /^Admin/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Admin/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save profiles" }),
+    );
+
+    await waitFor(() => {
+      expect(sentIfMatch(requests, "PUT", "/profiles")).toEqual([
+        '"731"',
+        '"740"',
+      ]);
     });
   });
 

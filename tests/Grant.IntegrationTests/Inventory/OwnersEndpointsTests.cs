@@ -51,10 +51,11 @@ public sealed class OwnersEndpointsTests(GrantApiFactory api) : IClassFixture<Gr
         var database = await InventoryApi.RegisterAsync(client, InventoryApi.SalesProduction());
         api.Clock.Advance(TimeSpan.FromMinutes(5));
 
-        var response = await client.PutAsJsonAsync(
+        var response = await InventoryApi.PutAsync(
+            client,
             $"{database}/owners",
             new { users = new[] { "dave", "erin", "dave" }, groups = Array.Empty<string>() },
-            TestContext.Current.CancellationToken);
+            await InventoryApi.TagAsync(client, database));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var details = await client.GetFromJsonAsync<JsonElement>(database, TestContext.Current.CancellationToken);

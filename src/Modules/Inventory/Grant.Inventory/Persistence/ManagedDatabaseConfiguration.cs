@@ -1,4 +1,5 @@
 using Grant.Inventory.Domain;
+using Grant.SharedKernel.Concurrency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -42,7 +43,8 @@ internal sealed class ManagedDatabaseConfiguration : IEntityTypeConfiguration<Ma
             .HasFilter("\"RetiredAt\" IS NULL");
         builder.HasIndex(database => database.Environment);
 
-        // PostgreSQL's system column: optimistic concurrency without a column of our own.
-        builder.Property<uint>("xmin").IsRowVersion();
+        // PostgreSQL's system column: optimistic concurrency without a column of our own, and the
+        // version clients read and send back with a change.
+        builder.HasRowVersion();
     }
 }

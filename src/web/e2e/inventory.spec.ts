@@ -89,6 +89,45 @@ test("an administrator registers, checks, edits and retires a database", async (
   ).toBeVisible();
 });
 
+test("an administrator whose edit raced another reloads the latest version, then saves", async ({
+  page,
+}) => {
+  const host = await fakeHost(page, administrator);
+  const sales = host.databases[0];
+  await page.goto(`/databases/${sales.id}/edit`);
+  await page.getByRole("textbox", { name: "Name" }).fill("Sales (EU)");
+
+  // Another administrator saves first, from the same version.
+  Object.assign(sales, { catalog: "sales_eu", version: host.nextVersion() });
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    page.getByText("Someone else changed this database"),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Sales (EU)",
+  );
+  expect(sales.name).toBe("Sales (production)");
+
+  await page.getByRole("button", { name: "Reload the latest version" }).click();
+  await expect(page.getByRole("textbox", { name: "Catalog" })).toHaveValue(
+    "sales_eu",
+  );
+  await expect(
+    page.getByText("Someone else changed this database"),
+  ).toBeHidden();
+  await page.getByRole("textbox", { name: "Name" }).fill("Sales (EU)");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("heading", { name: "Sales (EU)" })).toBeVisible();
+  expect(
+    host.requests
+      .filter((request) => request.method === "PUT")
+      .map((request) => request.ifMatch),
+  ).toEqual(['"731"', '"734"']);
+  expect(sales).toMatchObject({ name: "Sales (EU)", catalog: "sales_eu" });
+});
+
 test("a user sees the databases they could request, without the administrator's actions", async ({
   page,
 }) => {
@@ -129,11 +168,27 @@ test("an administrator defines an environment", async ({ page }) => {
 
   await expect
     .poll(() =>
-      host.requests.some(
+      host.requests.find(
         (request) =>
           request.method === "PUT" &&
           request.path === "/api/inventory/environments/qa",
       ),
     )
-    .toBe(true);
+    .toMatchObject({ csrf: "1", ifMatch: null });
+  await expect(
+    page.getByRole("cell", { name: "qa", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Slug" }).fill("staging");
+  await choose(page, "Kind", "Production");
+  await page.getByRole("button", { name: "Define or reclassify" }).click();
+
+  await expect
+    .poll(() => host.environments.find((item) => item.name === "staging"))
+    .toMatchObject({ kind: "production" });
+  expect(
+    host.requests.find(
+      (request) => request.path === "/api/inventory/environments/staging",
+    )?.ifMatch,
+  ).toBe('"733"');
 });

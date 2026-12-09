@@ -53,6 +53,7 @@ export const sales: DatabaseDetails = {
   createdAt: "2026-11-30T09:00:00Z",
   modifiedBy: "alice",
   modifiedAt: "2026-11-30T09:00:00Z",
+  version: "731",
 };
 
 export const hr: DatabaseSummary = {
@@ -65,6 +66,7 @@ export const hr: DatabaseSummary = {
   owners: { users: [], groups: [] },
   profiles: ["read"],
   retiredAt: null,
+  version: "732",
 };
 
 /**
@@ -85,8 +87,8 @@ export function renderApp(
       return {
         status: 200,
         body: [
-          { name: "production", kind: "production" },
-          { name: "staging", kind: "non-production" },
+          { name: "production", kind: "production", version: "701" },
+          { name: "staging", kind: "non-production", version: "702" },
         ],
       };
     }

@@ -1,4 +1,5 @@
 using Grant.Inventory.Domain;
+using Grant.SharedKernel.Concurrency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -12,6 +13,6 @@ internal sealed class DeploymentEnvironmentConfiguration : IEntityTypeConfigurat
         builder.HasKey(environment => environment.Name);
         builder.Property(environment => environment.Name).ValueGeneratedNever();
         builder.Property(environment => environment.Kind).HasConversion<string>().HasMaxLength(20);
-        builder.Property<uint>("xmin").IsRowVersion();
+        builder.HasRowVersion();
     }
 }

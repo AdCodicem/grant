@@ -170,6 +170,8 @@ public sealed class AccessRequest : IAuditable
             throw new ArgumentException("A start is ahead, at most 30 days.", nameof(start));
         }
 
+        // A client may send any offset; instants are kept in UTC, the only offset PostgreSQL stores.
+        start = start?.ToUniversalTime();
         var request = new AccessRequest(
             id,
             databaseId,

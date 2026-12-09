@@ -243,6 +243,33 @@ public sealed class RequestsEndpointsTests(GrantApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task SubmitRequest_should_keep_the_start_in_utc_when_the_request_names_it_with_another_offset()
+    {
+        using var bob = As(Requester);
+        var start = GrantApiFactory.Now.AddDays(2).ToOffset(TimeSpan.FromHours(2));
+
+        var route = await SubmitOkAsync(bob, _production, start: start);
+
+        var stored = (await ReadAsync(bob, route)).GetProperty("start").GetDateTimeOffset();
+        stored.Should().Be(start);
+        stored.Offset.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task GetRequest_should_answer_its_version_as_the_entity_tag()
+    {
+        using var bob = As(Requester);
+        var route = await SubmitOkAsync(bob, _production);
+
+        using var response = await bob.GetAsync(route, Cancellation);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var version = (await BodyAsync(response)).GetProperty("version").GetString();
+        response.Headers.ETag.Should().NotBeNull();
+        response.Headers.ETag!.Tag.Should().Be($"\"{version}\"");
+    }
+
+    [Fact]
     public async Task RelinquishGrant_should_let_only_the_requester_give_the_grant_up()
     {
         using var bob = As(Requester);

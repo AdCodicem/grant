@@ -754,16 +754,20 @@ export async function fakeHost(
         detail: `You may not ${action} this request now.`,
       });
     }
+    // As the host: a revocation carries a reason, a decision a comment; a
+    // blank one is keyed by its JSON path.
     const text =
       (body as { comment?: string | null; reason?: string } | undefined) ?? {};
-    const comment = text.comment ?? text.reason ?? null;
+    const comment = (action === "revoke" ? text.reason : text.comment) ?? null;
     if (
       ["refuse", "revoke"].includes(action) &&
       (comment ?? "").trim() === ""
     ) {
       return json(route, 400, {
         title: "Invalid",
-        errors: { comment: ["Required."] },
+        errors: {
+          [action === "revoke" ? "$.reason" : "$.comment"]: ["Required."],
+        },
       });
     }
     const at = now();

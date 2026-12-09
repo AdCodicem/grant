@@ -33,11 +33,11 @@ an account that may change the schema, then start the image with:
 | `Notifications__BaseUrl` | Grant's public address, such as `https://grant.example.com`, for the links in emails and webhook messages; none without it |
 | `Notifications__Email__Host` | Your SMTP server; email is off without it |
 | `Notifications__Email__Port` | Its port; default `587` |
-| `Notifications__Email__Security` | `StartTls` (default, required), `Tls` (TLS from the start, usually port 465), or `None` for a relay on the same host or network that accepts nothing else |
+| `Notifications__Email__Security` | `StartTls` (default, required), `Tls` (TLS from the start, usually port 465), or `None` for a relay on the same host or network that accepts nothing else and asks for no account (Grant refuses to start with a username and `None`) |
 | `Notifications__Email__Username`, `__Password` | The account Grant signs in with, if the server asks for one; the password from your platform's secret store |
 | `Notifications__Email__From` | The address the emails come from; required with `__Host` |
 | `Notifications__Email__FromName` | The name they come from; default `Grant` |
-| `Notifications__Webhook__Url` | Your webhook endpoint, an `https` address; webhooks are off without it |
+| `Notifications__Webhook__Url` | Your webhook endpoint, an `https` address; webhooks are off without it. A receiver that checks no signature, such as a chat workflow, trusts whoever knows its address: set it from your platform's secret store too. Grant never logs it, but traces exported over OTLP record the address of outgoing calls |
 | `Notifications__Webhook__Secret` | The signing secret, `whsec_` then 24 to 64 random bytes in base64 (`echo "whsec_$(openssl rand -base64 32)"`), from your platform's secret store; required with `__Url` |
 | `Notifications__DispatchEnabled` | `false` to stop this replica from sending notifications; default `true`. Several replicas may send together |
 | `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |

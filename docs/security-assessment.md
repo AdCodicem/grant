@@ -7,7 +7,7 @@ refreshed at the identity provider every five minutes and ended when it
 refuses, a 12-hour session lifetime, the session keys kept in Grant's database
 encrypted with a certificate, the people directory; #56, #57; then the
 notifications: email over the organization's SMTP server and signed webhooks to
-the operator's endpoint, sent from an outbox; #19).
+the operator's endpoint, sent from an outbox; #19; then the M02 review, #84).
 
 ## What is at stake
 
@@ -34,7 +34,7 @@ to production databases is a direct path to them.
 | 9 | SQL injection or privilege escalation through queries Grant runs or relays | Medium, high | Parameterized queries only; Grant's own database accounts hold the least privilege; statements relayed on a user's behalf run under that user's granted rights, never Grant's |
 | 10 | Audit trail tampering or loss | Low, high | Append-only audit records, written before the action they describe completes; the audit store is not writable through the application's normal paths |
 | 11 | Account takeover of a Grant user, a forged approval, or a role kept after the provider removed it | Medium, high | Authentication delegated to an identity provider with multi-factor authentication; approvals bound to an identity other than the requester's; anti-forgery and secure cookies on the web front end; every five minutes (`Authentication:Session:RefreshInterval`) the session is refreshed at the provider and its roles and groups replaced, so a removed role or group, or a disabled account, stops counting within that interval; a refused or failed refresh ends the session (fail closed), and a session lasts 12 hours at most however active ([#56](https://github.com/AdCodicem/grant/issues/56)); the cookie, which carries the provider's tokens, is encrypted with Data Protection keys kept in the `identity` schema, themselves encrypted at rest with an RSA certificate the platform provides, without which Grant does not start outside development: a copy of the database or of its backups does not decrypt sessions ([#57](https://github.com/AdCodicem/grant/issues/57)) |
-| 12 | Notifications leak, spoof or are forged: a request's reason or a comment reaches the wrong people, a receiver acts on a forged webhook, or a name turns into markup in an email | Low, medium | Recipients come from the database's owners and the people directory only, never from a request; the requester never hears of their own submission, no one of what they did; emails are plain text, so no name, reason or comment can become markup or a link; webhooks go only to the endpoint the operator configured, over HTTPS, without following redirects, signed with HMAC-SHA256 under the operator's secret (Standard Webhooks), with a timestamp that receivers check against replays and an identifier that lets them drop duplicates; the SMTP password and the webhook secret come from the platform's secret store, are never logged and never reach the outbox; a delivery's last error keeps the exception's message, never the message's content |
+| 12 | Notifications leak, spoof or are forged: a request's reason or a comment reaches the wrong people, a receiver acts on a forged webhook, or a name turns into markup in an email | Low, medium | Recipients come from the database's owners and the people directory only, never from a request; the requester never hears of their own submission, no one of what they did; emails are plain text, so no name, reason or comment becomes markup (a mail reader may still show a URL in a reason or a comment as a link: a residual risk, below); webhooks go only to the endpoint the operator configured, over HTTPS, without following redirects, signed with HMAC-SHA256 under the operator's secret (Standard Webhooks), with a timestamp that receivers check against replays and an identifier that lets them drop duplicates; the SMTP password and the webhook secret come from the platform's secret store, are never logged and never reach the outbox; the webhook URL, a receiver's only credential when it checks no signature, is never logged either (traces exported over OTLP record the address of outgoing calls); SMTP credentials are refused without TLS; a delivery's last error keeps the exception's message, never the message's content |
 
 ## Attack surface and critical paths
 
@@ -76,6 +76,14 @@ Every way untrusted input reaches code that runs with someone's privileges.
   by name.
 - In development, without `DataProtection:Certificate:Path`, the session keys
   are stored in Grant's database in clear.
+- A requester writes their reason, and an owner their comment, freely: a mail
+  reader may show a URL in them as a link, in an email that comes from Grant.
+- Traces exported over OTLP record the address of every outgoing call, the
+  webhook URL included: protect the trace backend as the secret store when the
+  receiver checks no signature.
+- A reclassified environment, or a database moved to another environment,
+  changes the policy in force for the databases that follow their kind's,
+  without notifying anyone (#94).
 - The application's own controls (rows 7 to 11) are design goals while the
   application is being built; each is reviewed again when the component that
   implements it lands, with `/security:harden`.

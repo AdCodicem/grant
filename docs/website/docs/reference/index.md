@@ -189,6 +189,71 @@ approve, a database without an owner and a retired database are refused
 longer decided. A request that changed at the same time answers `409`: read it
 again.
 
+## Notifications
+
+Each request, grant and policy event below is written to an outbox in the
+same transaction as the change, then sent at least once by a background
+dispatcher: by email to the people it concerns, and to the webhook endpoint
+when one is configured.
+
+| `type` | When | Email to |
+| --- | --- | --- |
+| `request.submitted` | A request waits for its approvals | The database's owners, by name and by group, but the requester |
+| `request.approved` | Its last approval, or its policy alone, approved a request | The requester |
+| `request.refused` | An owner refused a request | The requester |
+| `request.cancelled` | The requester cancelled a request | No one |
+| `request.lapsed` | No one decided a request in time | The requester |
+| `grant.expired` | A grant reached its end | The requester |
+| `grant.relinquished` | The requester gave a grant up | No one |
+| `grant.revoked` | An owner or an administrator revoked a grant | The requester |
+| `policy.changed` | A kind's policy changed, or a database's own was given, changed or removed | The owners of the databases it applies to, and the people with an open request on them |
+
+No one is emailed about what they did themselves. A group's members are the
+people whose last sign-in or session refresh, in the past 30 days, carried it.
+An approval that leaves a request waiting for another announces nothing.
+
+A webhook message is a `POST` of `application/json` with three headers, as
+[Standard Webhooks](https://www.standardwebhooks.com/) defines them:
+`webhook-id` (the same on every attempt: drop the duplicates),
+`webhook-timestamp` (Unix seconds of the attempt: refuse an old one) and
+`webhook-signature` (`v1,` then the base64 HMAC-SHA256 of
+`<webhook-id>.<webhook-timestamp>.<body>`, keyed with the bytes of the secret
+after `whsec_`). Any 2xx answer accepts it; anything else, or no answer within
+30 seconds, is retried after 30 seconds, then four times longer each time up to
+4 hours, and given up after `Notifications:MaxAttempts` attempts. Redirects are
+not followed. The body:
+
+```json
+{
+  "type": "request.approved",
+  "timestamp": "2026-11-30T09:00:00+00:00",
+  "data": {
+    "request": {
+      "id": "...",
+      "database": { "id": "...", "name": "Sales (production)", "environmentKind": "production" },
+      "requester": { "subject": "bob", "name": "Bob Martin" },
+      "profile": "write",
+      "duration": "04:00:00",
+      "reason": "Investigate INC-4211",
+      "start": null,
+      "grant": { "start": "2026-11-30T09:00:00+00:00", "end": "2026-11-30T13:00:00+00:00" },
+      "url": "https://grant.example.com/requests/..."
+    },
+    "actor": { "subject": "carol", "name": "Carol Diaz" },
+    "comment": "For INC-4211 only."
+  }
+}
+```
+
+`actor` is `null` when Grant did it (a policy's approval, a lapse, an expiry);
+`comment` holds a decision's comment or a revocation's reason; `grant` is
+`null` until approved; a `name` is `null` when Grant does not know it, and
+`url` without `Notifications:BaseUrl`. A `policy.changed` message's `data` is
+`{ "scope", "environmentKind", "database", "policy", "actor", "url" }`: `scope`
+is `environment-kind` or `database`, `database` is `null` for a kind's policy,
+and `policy` is the policy set, or `null` when a database's own was removed and
+it follows its kind's again.
+
 ## People
 
 `GET /api/identity/people` answers `[{ "subject", "name", "email" }]` by name,

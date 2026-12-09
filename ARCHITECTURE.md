@@ -28,7 +28,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Inventory administrator (`grant-inventory-admin` role) | Define environments; register, change and retire databases; check Grant's connection to them, which uses Grant's privileged credential; change the environment kinds' approval policies | `/api/inventory`, `/api/access/policies`, `X-CSRF` header on writes |
 | Database owner (a user or group a database names) | Give the database its own approval policy, or remove it | `/api/access/databases/{id}/policy`, `X-CSRF` header on writes |
 | Approver (an owner of the database, by name or group) | Approve or refuse another user's request; revoke a grant | `/api/access/requests`, `/api/access/approvals`, `X-CSRF` header on writes |
-| Operator | Deploy the image, run the migrations bundles, configure the provider and secrets | The container platform |
+| Operator | Deploy the image, run the migrations bundles, configure the provider, the SMTP server, the webhook endpoint and their secrets | The container platform |
+| Webhook receiver (the operator's automation: a Slack or Teams workflow, a script) | Receive every request, grant and policy event, signed | Its HTTPS endpoint, which Grant calls |
 | Maintainer | Merge, release, manage settings and Apps | GitHub ([GOVERNANCE.md](GOVERNANCE.md)) |
 
 ## External interfaces
@@ -40,6 +41,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account (one bundle per module with a schema); the Data Protection keys that encrypt session cookies, encrypted with the certificate the platform mounts (`DataProtection:Certificate:*`) |
 | Inventory's connection check to governed databases | Outbound, on an administrator's request | Npgsql and Microsoft.Data.SqlClient to the host, port and catalog registered; Grant's privileged account on the server, read from the secret the database names (configuration `ConnectionSecrets:<name>` until M10), only for a host and port the secret names; always TLS, with certificate validation unless the secret trusts the server; SCRAM only on PostgreSQL; no pooling, 10-second timeouts; only an outcome and the server's version reach the browser |
 | Modules to governed databases (planned): Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | The same drivers and privileged account, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
+| Notifications by email | Outbound, from the background dispatcher | SMTP to the organization's server (`Notifications:Email:*`), STARTTLS required unless the operator sets `Tls` or, for a local relay, `None`; certificate validated; optional account whose password comes from the platform's secret store; one plain-text email per recipient, addressed from the people directory |
+| Notifications by webhook | Outbound, from the background dispatcher | HTTPS POST to the one endpoint the operator configures (`Notifications:Webhook:Url`), signed per Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`: HMAC-SHA256 with the operator's `whsec_` secret); redirects not followed; 30-second timeout; retried with backoff, the same `webhook-id` on every attempt |
 | Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
 | Health probes | Inbound | `/alive` (liveness), `/health` (readiness), status text only |
 
@@ -61,6 +64,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
   governed SQL Server and Azure SQL servers.
 - **Session keys**: Microsoft.AspNetCore.DataProtection.EntityFrameworkCore
   (MIT) keeps the Data Protection key ring in the `identity` schema.
+- **Email**: MailKit and MimeKit.Core (MIT) send the notification emails over
+  SMTP.
 - **Licenses**: permissive only in what ships (MIT, Apache-2.0, BSD, ISC,
   PostgreSQL); `.github/dependency-review-config.yml` holds the allow list.
   Commercial or relicensed packages (MediatR 13+, AutoMapper 15+,

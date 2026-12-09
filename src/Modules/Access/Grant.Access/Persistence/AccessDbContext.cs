@@ -1,5 +1,6 @@
 using AdCodicem.ValueObjects.EntityFrameworkCore;
 using Grant.Access.Domain;
+using Grant.Identity.Contracts;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
 using Microsoft.EntityFrameworkCore;
@@ -24,12 +25,19 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     /// <summary>The requests' histories.</summary>
     public DbSet<RequestEvent> RequestEvents => Set<RequestEvent>();
 
+    /// <summary>The outbox: what happened, for the people and automations that hear of it.</summary>
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    /// <summary>The notifications' messages, each sent at least once.</summary>
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.ConfigureValueObjects(typeof(AccessDbContext).Assembly);
         configurationBuilder.ConfigureValueObjects(typeof(DatabaseId).Assembly);
         configurationBuilder.ConfigureValueObjects(typeof(UserId).Assembly);
+        configurationBuilder.ConfigureValueObjects(typeof(EmailAddress).Assembly);
     }
 
     /// <inheritdoc />

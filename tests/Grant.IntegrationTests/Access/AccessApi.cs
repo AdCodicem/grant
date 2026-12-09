@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Grant.Access.Features.Notifications;
 using Grant.Access.Features.SweepRequests;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,6 +88,12 @@ internal static class AccessApi
     {
         await using var scope = api.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<ISender>().Send(new SweepRequests(), Cancellation);
+    }
+
+    public static async Task<DispatchResult> DispatchAsync(this GrantApiFactory api)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ISender>().Send(new DispatchNotifications(), Cancellation);
     }
 
     public static IEnumerable<string?> HistoryKinds(JsonElement request)

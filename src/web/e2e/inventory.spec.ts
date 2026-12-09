@@ -14,10 +14,12 @@ test("an administrator registers, checks, edits and retires a database", async (
   await page.goto("/databases");
 
   await page.getByRole("link", { name: "Register a database" }).click();
-  await page.getByRole("textbox", { name: "Name" }).fill("HR (staging)");
+  // The selects first: a name typed just before choosing one was sometimes
+  // lost, and the registration then failed validation.
   await choose(page, "Engine", "SQL Server");
   await choose(page, "Environment", "staging");
   await choose(page, "Hosting", "Azure");
+  await page.getByRole("textbox", { name: "Name" }).fill("HR (staging)");
   await page
     .getByRole("textbox", { name: "Host" })
     .fill("hr.database.windows.net");

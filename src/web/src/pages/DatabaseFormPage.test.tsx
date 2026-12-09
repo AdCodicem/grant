@@ -37,6 +37,7 @@ describe("DatabaseFormPage", () => {
       screen.getByRole("combobox", { name: "Owner groups" }),
       "sales-dba{enter}",
     );
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Admin/ }));
     await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
     await waitFor(() => {
@@ -53,8 +54,31 @@ describe("DatabaseFormPage", () => {
       catalog: "sales",
       connectionSecret: null,
       owners: { users: [], groups: ["sales-dba"] },
+      profiles: ["read", "admin"],
     });
     expect(post?.headers["X-CSRF"]).toBe("1");
+  });
+
+  it("refuses to register a database that offers no profile", async () => {
+    const { requests } = renderApp("/databases/new", administrator);
+
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Name" }),
+      "Sales",
+    );
+    await choose("Environment", "production");
+    await userEvent.type(screen.getByRole("textbox", { name: "Host" }), "db");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Catalog" }),
+      "sales",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Read/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    expect(
+      await screen.findByText("Offer at least one profile."),
+    ).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
   });
 
   it("shows the host's validation errors on the fields", async () => {

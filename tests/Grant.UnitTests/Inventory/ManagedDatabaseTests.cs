@@ -25,13 +25,26 @@ public sealed class ManagedDatabaseTests
             PortNumber.Create(1433),
             CatalogName.Create("sales"),
             connectionSecret: null,
-            DatabaseOwners.Create([UserId.Create("carol")], []));
+            DatabaseOwners.Create([UserId.Create("carol")], []),
+            OfferedProfiles.Create([AccessProfile.Write, AccessProfile.Read]));
 
         database.Id.Should().Be(id);
         database.Engine.Should().Be(DatabaseEngine.SqlServer);
         database.Hosting.Should().Be(DatabaseHosting.SelfManaged);
         database.Port.Should().Be(PortNumber.Create(1433));
         database.Owners.Users.Should().Equal(UserId.Create("carol"));
+        database.Profiles.Should().Equal(AccessProfile.Read, AccessProfile.Write);
+    }
+
+    [Fact]
+    public void ChangeProfiles_should_replace_the_profiles()
+    {
+        var database = Sales();
+
+        database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin, AccessProfile.Write]));
+
+        database.Profiles.Should().Equal(AccessProfile.Write, AccessProfile.Admin);
+        database.OfferedProfiles.Offers(AccessProfile.Read).Should().BeFalse();
     }
 
     [Fact]
@@ -58,7 +71,8 @@ public sealed class ManagedDatabaseTests
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
             connectionSecret: null,
-            DatabaseOwners.None);
+            DatabaseOwners.None,
+            OfferedProfiles.Create([AccessProfile.Read]));
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("engine");
     }
@@ -76,7 +90,8 @@ public sealed class ManagedDatabaseTests
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
             connectionSecret: null,
-            DatabaseOwners.None);
+            DatabaseOwners.None,
+            OfferedProfiles.Create([AccessProfile.Read]));
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
     }
@@ -101,5 +116,6 @@ public sealed class ManagedDatabaseTests
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
         connectionSecret: null,
-        DatabaseOwners.None);
+        DatabaseOwners.None,
+        OfferedProfiles.Create([AccessProfile.Read]));
 }

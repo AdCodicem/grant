@@ -1,5 +1,6 @@
 using Grant.Inventory.Connectivity;
 using Grant.Inventory.Features.ChangeOwners;
+using Grant.Inventory.Features.ChangeProfiles;
 using Grant.Inventory.Features.CheckConnection;
 using Grant.Inventory.Features.DefineEnvironment;
 using Grant.Inventory.Features.EditDatabase;
@@ -69,6 +70,7 @@ public static class InventoryModule
         group.MapListDatabases();
         group.MapEditDatabase();
         group.MapChangeOwners();
+        group.MapChangeProfiles();
         group.MapRetireDatabase();
         group.MapCheckConnection();
         group.MapDefineEnvironment();

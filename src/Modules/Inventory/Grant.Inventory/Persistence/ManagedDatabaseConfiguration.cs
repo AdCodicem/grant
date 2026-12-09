@@ -27,6 +27,12 @@ internal sealed class ManagedDatabaseConfiguration : IEntityTypeConfiguration<Ma
         builder.PrimitiveCollection(database => database.OwnerUsers).IsRequired();
         builder.PrimitiveCollection(database => database.OwnerGroups).IsRequired();
 
+        // Profiles as an array of their names, like the engine and hosting.
+        builder.Ignore(database => database.OfferedProfiles);
+        builder.PrimitiveCollection(database => database.Profiles)
+            .IsRequired()
+            .ElementType(element => element.HasConversion<string>().HasMaxLength(20));
+
         builder.Ignore(database => database.IsRetired);
 
         // One server endpoint and catalog is one governed database, whatever its display name;

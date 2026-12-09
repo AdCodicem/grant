@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Button,
+  Checkbox,
   Group,
   Loader,
   NumberInput,
@@ -22,6 +23,7 @@ import {
   getDatabase,
   listEnvironments,
   registerDatabase,
+  type AccessProfile,
   type DatabaseDetails,
   type DatabaseEngine,
   type DatabaseHosting,
@@ -31,6 +33,9 @@ import {
   engineLabels,
   hostingLabels,
   options,
+  profileDescriptions,
+  profileLabels,
+  profileOrder,
 } from "../inventory/labels";
 import { useSession } from "../session/useSession";
 
@@ -45,6 +50,7 @@ interface FormValues {
   connectionSecret: string;
   ownerUsers: string[];
   ownerGroups: string[];
+  profiles: AccessProfile[];
 }
 
 const fields = [
@@ -56,6 +62,7 @@ const fields = [
   "port",
   "catalog",
   "connectionSecret",
+  "profiles",
 ] as const;
 
 /** Registers a database, or edits one when the route names it. */
@@ -113,6 +120,7 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
       connectionSecret: existing?.connectionSecret ?? "",
       ownerUsers: [],
       ownerGroups: [],
+      profiles: ["read"],
     },
     validate: {
       name: (value) => (value.trim() === "" ? "Name the database." : null),
@@ -127,6 +135,8 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
           : "A port is between 1 and 65535.",
       catalog: (value) =>
         value.trim() === "" ? "Give the database's name on its server." : null,
+      profiles: (value) =>
+        value.length === 0 ? "Offer at least one profile." : null,
     },
   });
 
@@ -152,6 +162,9 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
         ...attributes,
         engine: values.engine,
         owners: { users: values.ownerUsers, groups: values.ownerGroups },
+        profiles: profileOrder.filter((profile) =>
+          values.profiles.includes(profile),
+        ),
       });
       return created.id;
     },
@@ -281,6 +294,23 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
                 description="As the identity provider's groups claim names them."
                 {...form.getInputProps("ownerGroups")}
               />
+              <Checkbox.Group
+                label="Access profiles"
+                description="What people may request on this database."
+                required
+                {...form.getInputProps("profiles")}
+              >
+                <Stack gap={6} mt={6}>
+                  {profileOrder.map((profile) => (
+                    <Checkbox
+                      key={profile}
+                      value={profile}
+                      label={profileLabels[profile]}
+                      description={profileDescriptions[profile]}
+                    />
+                  ))}
+                </Stack>
+              </Checkbox.Group>
             </>
           )}
           <Group>

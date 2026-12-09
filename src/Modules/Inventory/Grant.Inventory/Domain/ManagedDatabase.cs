@@ -23,7 +23,8 @@ public sealed class ManagedDatabase : IAuditable
         PortNumber port,
         CatalogName catalog,
         SecretName? connectionSecret,
-        DatabaseOwners owners)
+        DatabaseOwners owners,
+        OfferedProfiles profiles)
     {
         Id = id;
         Name = name;
@@ -36,9 +37,10 @@ public sealed class ManagedDatabase : IAuditable
         ConnectionSecret = connectionSecret;
         OwnerUsers = owners.Users;
         OwnerGroups = owners.Groups;
+        Profiles = profiles.Profiles;
     }
 
-    // For EF Core: it sets the owners' columns itself.
+    // For EF Core: it sets the owners' and profiles' columns itself.
     private ManagedDatabase()
     {
     }
@@ -82,6 +84,12 @@ public sealed class ManagedDatabase : IAuditable
     /// <summary>The database's owners.</summary>
     public DatabaseOwners Owners => DatabaseOwners.Create(OwnerUsers, OwnerGroups);
 
+    /// <summary>The access profiles the database offers, in their order.</summary>
+    public IReadOnlyList<AccessProfile> Profiles { get; private set; } = [];
+
+    /// <summary>The access profiles the database offers.</summary>
+    public OfferedProfiles OfferedProfiles => OfferedProfiles.Create(Profiles);
+
     /// <summary>When the database was retired, or <see langword="null"/> while it is governed.</summary>
     public DateTimeOffset? RetiredAt { get; private set; }
 
@@ -111,14 +119,15 @@ public sealed class ManagedDatabase : IAuditable
         PortNumber port,
         CatalogName catalog,
         SecretName? connectionSecret,
-        DatabaseOwners owners)
+        DatabaseOwners owners,
+        OfferedProfiles profiles)
     {
         if (!Enum.IsDefined(engine))
         {
             throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown database engine.");
         }
 
-        return new ManagedDatabase(id, name, engine, environment, Validated(hosting), host, port, catalog, connectionSecret, owners);
+        return new ManagedDatabase(id, name, engine, environment, Validated(hosting), host, port, catalog, connectionSecret, owners, profiles);
     }
 
     /// <summary>Changes the database's attributes, all but its engine.</summary>
@@ -149,6 +158,14 @@ public sealed class ManagedDatabase : IAuditable
         EnsureGoverned();
         OwnerUsers = owners.Users;
         OwnerGroups = owners.Groups;
+    }
+
+    /// <summary>Replaces the access profiles the database offers.</summary>
+    /// <exception cref="InvalidOperationException">The database is retired.</exception>
+    public void ChangeProfiles(OfferedProfiles profiles)
+    {
+        EnsureGoverned();
+        Profiles = profiles.Profiles;
     }
 
     /// <summary>Retires the database: it stays in the inventory, but nothing changes it any more.</summary>

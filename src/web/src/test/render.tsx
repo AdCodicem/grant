@@ -47,6 +47,7 @@ export const sales: DatabaseDetails = {
   catalog: "sales",
   connectionSecret: "sales-production",
   owners: { users: ["carol"], groups: ["sales-dba"] },
+  profiles: ["read", "write"],
   retiredAt: null,
   createdBy: "alice",
   createdAt: "2026-11-30T09:00:00Z",
@@ -62,6 +63,7 @@ export const hr: DatabaseSummary = {
   environmentKind: "non-production",
   hosting: "azure",
   owners: { users: [], groups: [] },
+  profiles: ["read"],
   retiredAt: null,
 };
 

@@ -26,6 +26,7 @@ public sealed record GetDatabase(DatabaseId Id, bool Administrator) : IQuery<Dat
 /// <param name="Catalog">The database's name on its server.</param>
 /// <param name="ConnectionSecret">The secret that holds Grant's credential for the server; its name only.</param>
 /// <param name="Owners">Who answers for it.</param>
+/// <param name="Profiles">The access profiles it offers, in their order.</param>
 /// <param name="RetiredAt">When it was retired, or <see langword="null"/> while it is governed.</param>
 /// <param name="CreatedBy">Who registered it.</param>
 /// <param name="CreatedAt">When it was registered.</param>
@@ -43,6 +44,7 @@ public sealed record DatabaseDetails(
     CatalogName Catalog,
     SecretName? ConnectionSecret,
     OwnersPayload Owners,
+    IReadOnlyList<AccessProfile> Profiles,
     DateTimeOffset? RetiredAt,
     UserId CreatedBy,
     DateTimeOffset CreatedAt,
@@ -70,6 +72,7 @@ public sealed class GetDatabaseHandler(InventoryDbContext db) : IQueryHandler<Ge
                 database.Catalog,
                 database.ConnectionSecret,
                 new OwnersPayload(database.OwnerUsers, database.OwnerGroups),
+                database.Profiles,
                 database.RetiredAt,
                 database.CreatedBy,
                 database.CreatedAt,

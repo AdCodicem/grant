@@ -21,6 +21,7 @@ namespace Grant.Inventory.Features.RegisterDatabase;
 /// <param name="Catalog">The database's name on its server.</param>
 /// <param name="ConnectionSecret">The secret that holds Grant's credential for the server, or <see langword="null"/>.</param>
 /// <param name="Owners">Who answers for it (empty lists for none yet).</param>
+/// <param name="Profiles">The access profiles it offers, at least one.</param>
 public sealed record RegisterDatabaseRequest(
     DatabaseName Name,
     DatabaseEngine Engine,
@@ -30,7 +31,8 @@ public sealed record RegisterDatabaseRequest(
     PortNumber Port,
     CatalogName Catalog,
     SecretName? ConnectionSecret,
-    OwnersPayload Owners);
+    OwnersPayload Owners,
+    IReadOnlyList<AccessProfile> Profiles);
 
 /// <summary>The answer to a successful registration.</summary>
 /// <param name="Id">The new database's identifier.</param>
@@ -54,8 +56,13 @@ internal static class RegisterDatabaseEndpoint
             return invalidOwners;
         }
 
+        if (!ProfilesPayload.TryToProfiles(request.Profiles, out var profiles, out var invalidProfiles))
+        {
+            return invalidProfiles;
+        }
+
         var outcome = await sender.Send(
-            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, request.ConnectionSecret, owners),
+            new RegisterDatabase(request.Name, request.Engine, request.Environment, request.Hosting, request.Host, request.Port, request.Catalog, request.ConnectionSecret, owners, profiles),
             cancellationToken);
 
         return outcome switch

@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130212310_ConnectionSecret";
+    public override string LastMigrationId => "20261209191008_AccessProfiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -139,6 +139,10 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("Port")
                     .HasColumnType("integer");
+
+                b.PrimitiveCollection<string[]>("Profiles")
+                    .IsRequired()
+                    .HasColumnType("character varying(20)[]");
 
                 b.Property<DateTimeOffset?>("RetiredAt")
                     .HasColumnType("timestamp with time zone");

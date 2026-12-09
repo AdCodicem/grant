@@ -167,7 +167,6 @@ function KindPolicyCard({
               setEditing(false);
             }}
             reloading={reload.isPending}
-            reloadError={reload.error}
             onReload={() => {
               reload.mutate();
             }}

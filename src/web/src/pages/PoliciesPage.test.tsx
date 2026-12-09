@@ -119,4 +119,24 @@ describe("PoliciesPage", () => {
       await screen.findByText("The policies could not be read"),
     ).toBeInTheDocument();
   });
+
+  it("cancels an edit without saving it", async () => {
+    const { requests } = renderApp("/policies", administrator);
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Change the production policy",
+      }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Two owners" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.queryByRole("button", { name: "Save the policy" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Change the production policy" }),
+    ).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "PUT")).toBe(false);
+  });
 });

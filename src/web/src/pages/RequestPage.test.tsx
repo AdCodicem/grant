@@ -207,4 +207,62 @@ describe("RequestPage", () => {
       await screen.findByText("The request could not be read"),
     ).toBeInTheDocument();
   });
+
+  it("shows a scheduled start and a grant the policy approved", async () => {
+    const scheduled: AccessRequest = {
+      ...activeGrant,
+      start: "2026-12-12T20:00:00Z",
+      grant: {
+        state: "scheduled",
+        start: "2026-12-12T20:00:00Z",
+        end: "2026-12-13T04:00:00Z",
+        closedAt: null,
+      },
+      history: [
+        {
+          kind: "submitted",
+          actor: "bob",
+          at: "2026-12-09T08:30:00Z",
+          comment: null,
+        },
+        {
+          kind: "approved-by-policy",
+          actor: null,
+          at: "2026-12-09T08:30:00Z",
+          comment: null,
+        },
+      ],
+    };
+    renderApp(`/requests/${scheduled.id}`, reader, [serve(scheduled)]);
+
+    expect(
+      await screen.findByText("Approved by the policy"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("When approved")).not.toBeInTheDocument();
+    // The start reads the same in the request and in its grant.
+    expect(
+      screen.getAllByText(new Date("2026-12-12T20:00:00Z").toLocaleString()),
+    ).toHaveLength(2);
+    // Grant approved it: no one is named next to the policy's step.
+    expect(screen.getByText(/· Grant$/)).toBeInTheDocument();
+    expect(screen.queryByText("Ended")).not.toBeInTheDocument();
+  });
+
+  it("says when a grant ended before its window", async () => {
+    const revoked: AccessRequest = {
+      ...activeGrant,
+      grant: {
+        state: "revoked",
+        start: "2026-12-09T09:00:00Z",
+        end: "2026-12-09T17:00:00Z",
+        closedAt: "2026-12-09T11:30:00Z",
+      },
+    };
+    renderApp(`/requests/${revoked.id}`, reader, [serve(revoked)]);
+
+    expect(await screen.findByText("Ended")).toBeInTheDocument();
+    expect(
+      screen.getByText(new Date("2026-12-09T11:30:00Z").toLocaleString()),
+    ).toBeInTheDocument();
+  });
 });

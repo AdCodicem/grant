@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AccessRequest } from "../api/access";
 import type { SessionUser } from "../api/session";
 import {
+  activeGrant,
   administrator,
   pendingRequest,
   renderApp,
@@ -272,5 +273,89 @@ describe("Request access", () => {
     expect(
       screen.queryByRole("button", { name: "Request access" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("says why the database's policy could not be read", async () => {
+    const { requests } = renderApp(path, requester, [
+      ({ method, url }) =>
+        method === "GET" && url === `/api/access/databases/${sales.id}/policy`
+          ? {
+              status: 500,
+              body: { title: "Server error", detail: "No policy today." },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Request access" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      await within(dialog).findByText(
+        "The database's policy could not be read",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("No policy today.")).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: "Submit the request" }),
+    ).not.toBeInTheDocument();
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  it("counts the approvals a policy of two owners waits for", async () => {
+    renderApp(path, requester, [
+      ({ method, url }) =>
+        method === "GET" && url === `/api/access/databases/${sales.id}/policy`
+          ? { status: 200, body: { ...salesPolicy, approvals: 2 } }
+          : undefined,
+    ]);
+
+    const dialog = await openForm();
+
+    expect(
+      within(dialog).getByText("This request waits for 2 owners' approvals."),
+    ).toBeInTheDocument();
+  });
+
+  it("tells the requester when the policy approved the request at once", async () => {
+    const { router } = renderApp(path, requester, [
+      acceptSubmission({ ...activeGrant, id: submitted.id, requester: "erin" }),
+    ]);
+
+    const dialog = await openForm();
+    await userEvent.type(
+      within(dialog).getByRole("textbox", { name: "Reason" }),
+      "Monthly report",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Submit the request" }),
+    );
+
+    expect(
+      await screen.findByText("The policy approved your request at once."),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/requests/${submitted.id}`);
+    });
+  });
+
+  it("asks for the start of a request that starts later", async () => {
+    const { requests } = renderApp(path, requester);
+
+    const dialog = await openForm();
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Later" }));
+    await userEvent.type(
+      within(dialog).getByRole("textbox", { name: "Reason" }),
+      "Release night",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Submit the request" }),
+    );
+
+    expect(
+      await within(dialog).findByText("Give the start."),
+    ).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
   });
 });

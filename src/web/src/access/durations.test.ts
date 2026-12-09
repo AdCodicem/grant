@@ -44,6 +44,8 @@ describe("durations", () => {
     expect(minutesOf({ amount: 1.5, unit: "hours" })).toBe(90);
     expect(minutesOf({ amount: "2", unit: "days" })).toBe(2880);
     expect(minutesOf({ amount: "", unit: "days" })).toBeNaN();
+    // A number input passes what is typed so far, which may not be a number yet.
+    expect(minutesOf({ amount: "-", unit: "hours" })).toBeNaN();
   });
 
   it("bounds durations between 15 minutes and the longest", () => {

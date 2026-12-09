@@ -34,7 +34,6 @@ export function PolicyForm({
   onSave,
   onCancel,
   reloading,
-  reloadError,
   onReload,
 }: {
   policy: Policy;
@@ -46,8 +45,10 @@ export function PolicyForm({
   onCancel: () => void;
   /** Whether the latest policy is being read after a stale save. */
   reloading: boolean;
-  reloadError: unknown;
-  /** Reads the latest policy; the form starts again from it. */
+  /**
+   * Reads the latest policy; the form starts again from it. A read that fails leaves the
+   * policy in error where it is shown, which replaces the form with the reason.
+   */
   onReload: () => void;
 }) {
   const form = useForm<PolicyFormValues>({
@@ -148,9 +149,6 @@ export function PolicyForm({
         )}
         {error !== null && !isStaleVersion(error) && (
           <Alert color="red">{errorMessage(error)}</Alert>
-        )}
-        {reloadError !== null && (
-          <Alert color="red">{errorMessage(reloadError)}</Alert>
         )}
         <Group>
           <Button type="submit" size="xs" loading={saving}>

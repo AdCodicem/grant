@@ -432,4 +432,112 @@ describe("DatabasePage", () => {
 
     expect(await screen.findByText("No such database")).toBeInTheDocument();
   });
+
+  it("names each owner user, separated by commas", async () => {
+    renderApp(path, reader, [
+      ({ method, url }) =>
+        method === "GET" && url === `/api/inventory/databases/${sales.id}`
+          ? {
+              status: 200,
+              body: {
+                ...sales,
+                owners: { users: ["carol", "erin"], groups: [] },
+              },
+            }
+          : undefined,
+    ]);
+
+    const users = await screen.findByText("Users:");
+    await waitFor(() => {
+      // Erin never signed in: the directory knows no name for her.
+      expect(users.parentElement?.textContent).toBe(
+        "Users: Carol Owner carol, erin",
+      );
+    });
+  });
+
+  it("removes an owner with the pill's remove button", async () => {
+    const { requests } = renderApp(path, administrator, [
+      ({ method, url }) =>
+        method === "PUT" && url.endsWith("/owners")
+          ? {
+              status: 200,
+              body: { users: [], groups: ["sales-dba"], version: "741" },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change owners" }),
+    );
+    const pill = await screen.findByText("Carol Owner (carol)");
+    // Mantine hides the pill's remove button from assistive technologies: Backspace
+    // removes a pill from the keyboard.
+    await userEvent.click(
+      within(pill.parentElement ?? pill).getByRole("button", { hidden: true }),
+    );
+    expect(screen.queryByText("Carol Owner (carol)")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save owners" }));
+
+    await waitFor(() => {
+      const put = requests.find(
+        (request) =>
+          request.method === "PUT" && request.url.endsWith("/owners"),
+      );
+      expect(put?.body).toEqual({ users: [], groups: ["sales-dba"] });
+    });
+  });
+
+  it("offers a person the directory knows without a name by subject and email", async () => {
+    const { requests } = renderApp(path, administrator, [
+      ({ method, url }) =>
+        method === "GET" && url === "/api/identity/people?search=frank"
+          ? {
+              status: 200,
+              body: [
+                { subject: "frank", name: null, email: "frank@example.com" },
+              ],
+            }
+          : undefined,
+      ({ method, url }) =>
+        method === "PUT" && url.endsWith("/owners")
+          ? {
+              status: 200,
+              body: {
+                users: ["carol", "frank"],
+                groups: ["sales-dba"],
+                version: "741",
+              },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change owners" }),
+    );
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Owner users" }),
+      "frank",
+    );
+    const option = await screen.findByRole("option", {
+      name: /frank@example\.com/,
+    });
+    expect(within(option).getByText("frank")).toBeInTheDocument();
+    expect(
+      within(option).getByText("frank@example.com · frank"),
+    ).toBeInTheDocument();
+    await userEvent.click(option);
+    await userEvent.click(screen.getByRole("button", { name: "Save owners" }));
+
+    await waitFor(() => {
+      const put = requests.find(
+        (request) =>
+          request.method === "PUT" && request.url.endsWith("/owners"),
+      );
+      expect(put?.body).toEqual({
+        users: ["carol", "frank"],
+        groups: ["sales-dba"],
+      });
+    });
+  });
 });

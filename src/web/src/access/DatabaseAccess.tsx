@@ -162,7 +162,6 @@ function PolicyCard({
                   setEditing(false);
                 }}
                 reloading={reload.isPending}
-                reloadError={reload.error}
                 onReload={() => {
                   reload.mutate();
                 }}
@@ -197,6 +196,8 @@ function RemovePolicyButton({
       });
     },
   });
+  // A read that fails puts the policy in error: the card then shows why, in place of this
+  // button and its dialog.
   const reload = useMutation({
     mutationFn: () =>
       queryClient.query({
@@ -247,9 +248,6 @@ function RemovePolicyButton({
           )}
           {remove.isError && !isStaleVersion(remove.error) && (
             <Alert color="red">{errorMessage(remove.error)}</Alert>
-          )}
-          {reload.isError && (
-            <Alert color="red">{errorMessage(reload.error)}</Alert>
           )}
           <Group justify="end">
             <Button variant="default" onClick={close}>

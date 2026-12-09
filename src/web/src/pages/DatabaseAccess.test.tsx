@@ -307,4 +307,224 @@ describe("A database's access", () => {
       await screen.findByText("No scheduled or active grant."),
     ).toBeInTheDocument();
   });
+
+  it("says why the policy could not be read", async () => {
+    renderApp(path, owner, [
+      ({ method, url }) =>
+        method === "GET" && url === policyUrl
+          ? {
+              status: 500,
+              body: {
+                title: "Server error",
+                detail: "The policies could not be read.",
+              },
+            }
+          : undefined,
+    ]);
+
+    expect(
+      await screen.findByText("The policies could not be read."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Change the policy" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("cancels a policy edit without saving it", async () => {
+    const { requests } = renderApp(path, owner);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change the policy" }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Two owners" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.queryByRole("button", { name: "Save the policy" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/One owner approves/)).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "PUT")).toBe(false);
+  });
+
+  it("shows why the host refused a policy, keeping the form", async () => {
+    renderApp(path, owner, [
+      ({ method, url }) =>
+        method === "PUT" && url === policyUrl
+          ? {
+              status: 403,
+              body: {
+                title: "Forbidden",
+                detail: "Only the database's owners change its policy.",
+              },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change the policy" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save the policy" }),
+    );
+
+    expect(
+      await screen.findByText("Only the database's owners change its policy."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Someone else changed this database's policy"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save the policy" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says why the latest policy could not be read after a stale save", async () => {
+    let reads = 0;
+    renderApp(path, administrator, [
+      ({ method, url }) => {
+        if (method === "GET" && url === policyUrl) {
+          reads += 1;
+          return reads === 1
+            ? { status: 200, body: ownPolicy }
+            : {
+                status: 503,
+                body: { title: "Unavailable", detail: "Try again shortly." },
+              };
+        }
+        return method === "PUT" && url === policyUrl
+          ? { status: 412, body: { title: "Version out of date" } }
+          : undefined;
+      },
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change the policy" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save the policy" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Reload the latest policy" }),
+    );
+
+    expect(await screen.findByText("Try again shortly.")).toBeInTheDocument();
+  });
+
+  it("goes back from removing the database's own policy without removing it", async () => {
+    const { requests } = renderApp(path, administrator, [policy(ownPolicy)]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove its own policy" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("The database's own policy")).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+  });
+
+  it("shows why the host refused to remove the policy", async () => {
+    renderApp(path, administrator, [
+      policy(ownPolicy),
+      ({ method, url }) =>
+        method === "DELETE" && url === policyUrl
+          ? {
+              status: 409,
+              body: {
+                title: "Database retired",
+                detail: "A retired database accepts no change.",
+              },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove its own policy" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove" }),
+    );
+
+    expect(
+      await within(dialog).findByText("A retired database accepts no change."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", {
+        name: "Reload the latest policy",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([403, 404])(
+    "hides the grants when the host answers %i to them",
+    async (status) => {
+      const { requests } = renderApp(path, administrator, [
+        ({ url }) => (url === grantsUrl ? { status } : undefined),
+      ]);
+
+      expect(await screen.findByText("Open grants")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText("Open grants")).not.toBeInTheDocument();
+      });
+      expect(requests.some((request) => request.url === grantsUrl)).toBe(true);
+      expect(screen.getByText("The production policy")).toBeInTheDocument();
+    },
+  );
+
+  it("says why the grants could not be read", async () => {
+    renderApp(path, administrator, [
+      ({ url }) =>
+        url === grantsUrl
+          ? {
+              status: 500,
+              body: { title: "Server error", detail: "The grants are away." },
+            }
+          : undefined,
+    ]);
+
+    expect(await screen.findByText("The grants are away.")).toBeInTheDocument();
+    expect(screen.getByText("Open grants")).toBeInTheDocument();
+  });
+
+  it("says why the latest policy could not be read after a stale removal", async () => {
+    let reads = 0;
+    renderApp(path, administrator, [
+      ({ method, url }) => {
+        if (method === "GET" && url === policyUrl) {
+          reads += 1;
+          return reads === 1
+            ? { status: 200, body: ownPolicy }
+            : {
+                status: 503,
+                body: { title: "Unavailable", detail: "Try again shortly." },
+              };
+        }
+        return method === "DELETE" && url === policyUrl
+          ? { status: 412, body: { title: "Version out of date" } }
+          : undefined;
+      },
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove its own policy" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove" }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole("button", {
+        name: "Reload the latest policy",
+      }),
+    );
+
+    expect(await screen.findByText("Try again shortly.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
 });

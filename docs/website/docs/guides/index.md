@@ -1,7 +1,8 @@
 # How-to guides
 
 Recipes for a goal you already have: deploy Grant, connect an identity
-provider, register a database, rotate a credential.
+provider, register a database, request access, approve a request, rotate a
+credential.
 
 ## Deploy the container image
 
@@ -102,10 +103,10 @@ As an inventory administrator (the `grant-inventory-admin` role):
    its kind, production or non-production, if it is not there yet.
 2. Under **Databases**, choose **Register a database**: its name, engine,
    environment, hosting, host, port and catalog, the name of the secret that
-   holds Grant's credential for its server, and its owners (users by their
-   OpenID Connect subject, or groups), and the access profiles people may
-   request on it (read, write, admin). A database without an owner cannot be
-   requested.
+   holds Grant's credential for its server, and its owners (users, found by
+   name or email among the people who signed in, or typed by their OpenID
+   Connect subject; or groups), and the access profiles people may request on
+   it (read, write, admin). A database without an owner cannot be requested.
 3. Set the secret's values in Grant's configuration
    (`ConnectionSecrets__<name>__Hosts__0`, the database's `host:port`, and
    `__Username` and `__Password`), then open the database and choose **Check
@@ -113,3 +114,38 @@ As an inventory administrator (the `grant-inventory-admin` role):
 
 A database is never deleted: **Retire** keeps it, listed apart, with its
 history.
+
+## Request access
+
+1. Under **Databases**, open the database and choose **Request access**.
+2. Choose a profile among those it offers, a duration in hours or days, a start
+   (when approved, or a date and time up to 30 days ahead), and the reason (a
+   ticket, an incident). The form shows the policy that will decide the
+   request: how many owners approve it, the longest duration it allows, and
+   whether it approves your choice at once.
+3. Choose **Submit the request**. Grant shows the request: active at once when
+   its policy approved it, pending otherwise, until an owner decides it or it
+   lapses after 24 hours.
+
+**My access** lists your requests and grants. Cancel a pending request, or
+relinquish a grant you no longer need; a grant also ends on its own at the end
+of its window. You have one pending, scheduled or active request per database
+at a time.
+
+## Approve a request
+
+As an owner of the database (a user it names, or a member of a group it names):
+
+1. **Approvals** lists the requests that wait for your decision, oldest first;
+   the navigation counts them. Your own requests are never among them.
+2. Choose **Review** to read the request: who asks, which profile, for how
+   long, why, and the policy that judges it.
+3. Choose **Approve**, with an optional comment, or **Refuse**, with a comment
+   the requester reads. With a policy that asks two approvals, the request
+   becomes a grant at the second owner's approval.
+
+On the database's page, owners and inventory administrators see its open
+grants and revoke one with a reason, and change its approval policy (approvals,
+longest duration, what it approves alone) or remove it to follow its
+environment kind's again. Inventory administrators change the kinds' policies
+under **Policies**. A change applies to the requests submitted afterwards.

@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-type Method = "GET" | "POST" | "PUT";
+type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 async function request<T>(
   method: Method,
@@ -90,6 +90,8 @@ export const api = {
     request<T>("POST", url, body, version),
   put: <T>(url: string, body: unknown, version?: string | null) =>
     request<T>("PUT", url, body, version),
+  delete: <T>(url: string, version?: string | null) =>
+    request<T>("DELETE", url, undefined, version),
 };
 
 /**

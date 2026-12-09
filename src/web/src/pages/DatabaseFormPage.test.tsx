@@ -65,6 +65,49 @@ describe("DatabaseFormPage", () => {
     expect(post?.headers["X-CSRF"]).toBe("1");
   });
 
+  it("registers owner users found by name in the people directory", async () => {
+    const { requests } = renderApp("/databases/new", administrator, [
+      ({ method, url }) =>
+        method === "POST" && url === "/api/inventory/databases"
+          ? { status: 201, body: { id: sales.id } }
+          : undefined,
+    ]);
+
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Name" }),
+      "Sales (production)",
+    );
+    await choose("Engine", "PostgreSQL");
+    await choose("Environment", "production");
+    await choose("Hosting", "Self-managed");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Host" }),
+      "sales-db.internal.example",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Catalog" }),
+      "sales",
+    );
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Owner users" }),
+      "Dave",
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /Dave Developer/ }),
+    );
+    expect(
+      await screen.findByText("Dave Developer (dave)"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    await waitFor(() => {
+      const post = requests.find((request) => request.method === "POST");
+      expect(post?.body).toMatchObject({
+        owners: { users: ["dave"], groups: [] },
+      });
+    });
+  });
+
   it("refuses to register a database that offers no profile", async () => {
     const { requests } = renderApp("/databases/new", administrator);
 

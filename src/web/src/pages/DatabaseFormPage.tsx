@@ -39,6 +39,7 @@ import {
   profileLabels,
   profileOrder,
 } from "../inventory/labels";
+import { PeopleInput } from "../people/PeopleInput";
 import { useSession } from "../session/useSession";
 
 interface FormValues {
@@ -325,10 +326,14 @@ function DatabaseForm({ existing }: { existing: DatabaseDetails | undefined }) {
           />
           {!editing && (
             <>
-              <TagsInput
+              <PeopleInput
                 label="Owner users"
-                description="OpenID Connect subjects (sub). Owners approve requests; a database without an owner cannot be requested."
-                {...form.getInputProps("ownerUsers")}
+                description="Search by name or email, or type an OpenID Connect subject (sub) and press Enter. Owners approve requests; a database without an owner cannot be requested."
+                value={form.values.ownerUsers}
+                onChange={(users) => {
+                  form.setFieldValue("ownerUsers", users);
+                }}
+                error={form.errors.ownerUsers}
               />
               <TagsInput
                 label="Owner groups"

@@ -1,3 +1,6 @@
+using System.Globalization;
+using Grant.Access.Features.Notifications;
+using Grant.IntegrationTests.Access;
 using Grant.IntegrationTests.Identity;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -30,6 +33,12 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     public const string EndSessionEndpoint = FakeIdentityProvider.EndSessionEndpoint;
 
+    /// <summary>Grant's public address, as notifications link to it.</summary>
+    public const string BaseUrl = "https://grant.example.test";
+
+    /// <summary>The operator's webhook endpoint, as the host is configured with it.</summary>
+    public const string WebhookUrl = "https://hooks.example.test/grant";
+
     private const string TestOrCookieScheme = "TestOrCookie";
 
     private PostgreSqlContainer? _postgres;
@@ -43,6 +52,12 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     /// <summary>The OpenID Connect provider the host talks to, in the process.</summary>
     public FakeIdentityProvider Provider => field ??= new FakeIdentityProvider(Clock);
+
+    /// <summary>The organization's SMTP server, in the process: email notifications land here.</summary>
+    public FakeSmtpServer Smtp => field ??= FakeSmtpServer.Start();
+
+    /// <summary>The operator's webhook endpoint, in the process.</summary>
+    public WebhookReceiver Webhooks { get; } = new();
 
     /// <summary>The connection string of the test database, for tests that read a table directly.</summary>
     public string DatabaseConnectionString => ConnectionString;
@@ -98,6 +113,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
         Clock.AdjustTime(Now);
         Provider.Reset();
+        Smtp.Reset();
+        Webhooks.Reset();
     }
 
     /// <summary>A client that signs in as <paramref name="subject"/> with <paramref name="roles"/>, or anonymous.</summary>
@@ -125,10 +142,20 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("DataProtection:Certificate:Password", TestCertificate.Shared.Password);
         // Tests record lapses and expiries by sending SweepRequests themselves, when they choose.
         builder.UseSetting("Access:SweepEnabled", "false");
+        // Tests send notifications by sending DispatchNotifications themselves, when they choose.
+        builder.UseSetting("Notifications:DispatchEnabled", "false");
+        builder.UseSetting("Notifications:BaseUrl", BaseUrl);
+        builder.UseSetting("Notifications:Email:Host", "127.0.0.1");
+        builder.UseSetting("Notifications:Email:Port", Smtp.Port.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Notifications:Email:Security", "None");
+        builder.UseSetting("Notifications:Email:From", "grant@example.test");
+        builder.UseSetting("Notifications:Webhook:Url", WebhookUrl);
+        builder.UseSetting("Notifications:Webhook:Secret", Webhooks.Secret);
 
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(Webhooks.CreateHandler);
             // Serilog reads its sinks from the container (ReadFrom.Services). One sink for every
             // host of the run: Serilog's static logger may route one host's events to another's.
             services.AddSingleton<ILogEventSink>(CapturedLogs.Shared);
@@ -157,6 +184,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         await base.DisposeAsync();
         Provider.Dispose();
+        await Smtp.DisposeAsync();
         if (_postgres is not null)
         {
             await _postgres.DisposeAsync();

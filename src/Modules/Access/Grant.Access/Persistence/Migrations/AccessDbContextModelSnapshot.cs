@@ -16,7 +16,7 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209193857_AccessRequests";
+    public override string LastMigrationId => "20261209201119_Notifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -206,6 +206,70 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Grant.Access.Domain.Delivery", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("AbandonedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("NotificationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Recipient")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)");
+
+                b.Property<DateTimeOffset?>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("IX_deliveries_pending_NextAttemptAt")
+                    .HasFilter("\"SentAt\" IS NULL AND \"AbandonedAt\" IS NULL");
+
+                b.HasIndex("NotificationId");
+
+                b.ToTable("deliveries", "access", t =>
+                    {
+                        t.HasCheckConstraint("CK_Delivery_Recipient", "(\"Channel\" = 'Email') = (\"Recipient\" IS NOT NULL AND \"Subject\" IS NOT NULL)");
+                    });
+            });
+
         modelBuilder.Entity("Grant.Access.Domain.KindPolicy", b =>
             {
                 b.Property<string>("Kind")
@@ -257,6 +321,72 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Grant.Access.Domain.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Actor")
+                    .HasMaxLength(255)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<Guid?>("DatabaseId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("EnvironmentKind")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset?>("ExpandedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("PolicyApprovals")
+                    .HasColumnType("integer");
+
+                b.Property<TimeSpan?>("PolicyAutoApprovalMaxDuration")
+                    .HasColumnType("interval");
+
+                b.Property<string>("PolicyAutoApprovalUpTo")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<TimeSpan?>("PolicyMaxDuration")
+                    .HasColumnType("interval");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OccurredAt")
+                    .HasDatabaseName("IX_notifications_unexpanded_OccurredAt")
+                    .HasFilter("\"ExpandedAt\" IS NULL");
+
+                b.ToTable("notifications", "access", t =>
+                    {
+                        t.HasCheckConstraint("CK_Notification_Policy", "(\"PolicyApprovals\" IS NULL) = (\"PolicyMaxDuration\" IS NULL) AND (\"PolicyAutoApprovalUpTo\" IS NULL) = (\"PolicyAutoApprovalMaxDuration\" IS NULL)");
+                    });
+            });
+
         modelBuilder.Entity("Grant.Access.Domain.RequestEvent", b =>
             {
                 b.Property<Guid>("Id")
@@ -288,9 +418,19 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("RequestId", "Sequence")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasDatabaseName("IX_request_events_RequestId_Sequence");
 
                 b.ToTable("request_events", "access");
+            });
+
+        modelBuilder.Entity("Grant.Access.Domain.Delivery", b =>
+            {
+                b.HasOne("Grant.Access.Domain.Notification", null)
+                    .WithMany()
+                    .HasForeignKey("NotificationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Grant.Access.Domain.RequestEvent", b =>

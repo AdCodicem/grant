@@ -7,7 +7,7 @@ provider, register a database, rotate a credential.
 
 Grant ships as `ghcr.io/adcodicem/grant`. Before each new version starts, run the
 release's migrations bundles (`grant-inventory-migrations-linux-x64`,
-`grant-identity-migrations-linux-x64`) against Grant's PostgreSQL database with
+`grant-access-migrations-linux-x64`, `grant-identity-migrations-linux-x64`) against Grant's PostgreSQL database with
 an account that may change the schema, then start the image with:
 
 | Variable | Value |
@@ -29,6 +29,19 @@ an account that may change the schema, then start the image with:
 | `Access__PendingRequestLifetime` | How long a request without a start waits for a decision before it lapses, from `00:15:00` to `30.00:00:00`; default `1.00:00:00` (24 hours) |
 | `Access__SweepEnabled` | `false` to stop this replica from recording lapses and expiries in the background; reads derive them anyway; default `true`. Several replicas may sweep together |
 | `Access__SweepInterval` | How often the sweep runs, from `00:00:05` to `01:00:00`; default `00:01:00` |
+| `Notifications__BaseUrl` | Grant's public address, such as `https://grant.example.com`, for the links in emails and webhook messages; none without it |
+| `Notifications__Email__Host` | Your SMTP server; email is off without it |
+| `Notifications__Email__Port` | Its port; default `587` |
+| `Notifications__Email__Security` | `StartTls` (default, required), `Tls` (TLS from the start, usually port 465), or `None` for a relay on the same host or network that accepts nothing else |
+| `Notifications__Email__Username`, `__Password` | The account Grant signs in with, if the server asks for one; the password from your platform's secret store |
+| `Notifications__Email__From` | The address the emails come from; required with `__Host` |
+| `Notifications__Email__FromName` | The name they come from; default `Grant` |
+| `Notifications__Webhook__Url` | Your webhook endpoint, an `https` address; webhooks are off without it |
+| `Notifications__Webhook__Secret` | The signing secret, `whsec_` then 24 to 64 random bytes in base64 (`echo "whsec_$(openssl rand -base64 32)"`), from your platform's secret store; required with `__Url` |
+| `Notifications__DispatchEnabled` | `false` to stop this replica from sending notifications; default `true`. Several replicas may send together |
+| `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |
+| `Notifications__MaxAttempts` | How many attempts a message gets before it is given up, from 1 to 30; default `10` (about 18 hours) |
+| `Notifications__Retention` | How long a notification is kept once sent, from `1.00:00:00` to `365.00:00:00`; default `7.00:00:00` |
 
 Set the `ConnectionSecrets__*` values from your platform's secret store, never
 in a file. Grant reads them when an administrator checks a connection, and keeps
@@ -36,6 +49,15 @@ no copy. It sends a credential only to a server its secret names, always over
 TLS, and on PostgreSQL signs in with SCRAM only: a server that asks for the
 password in clear or hashed with MD5 gets nothing (re-hash such a role's
 password with `password_encryption = scram-sha-256`).
+
+Grant emails the people a request, a grant or a policy change concerns, with
+the address their last sign-in gave: someone who never signed in gets no email.
+It posts every event to the webhook endpoint, signed as
+[Standard Webhooks](https://www.standardwebhooks.com/) defines it, so a Slack
+or Microsoft Teams workflow, or any script, can take it from there; check the
+signature and the timestamp before acting on a message
+([Notifications](../reference/index.md#notifications)). A message that fails is
+retried, further apart each time, then given up and logged.
 
 Mount the certificate from your platform's secret store (a Kubernetes TLS secret
 gives the PEM pair, `tls.crt` and `tls.key`) and give every replica the same one:

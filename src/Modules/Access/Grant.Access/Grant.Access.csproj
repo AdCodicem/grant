@@ -7,10 +7,12 @@
   <ItemGroup>
     <ProjectReference Include="../../../Shared/Grant.SharedKernel/Grant.SharedKernel.csproj" />
     <ProjectReference Include="../Grant.Access.Contracts/Grant.Access.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/Grant.Identity.Contracts/Grant.Identity.Contracts.csproj" />
     <ProjectReference Include="../../Inventory/Grant.Inventory.Contracts/Grant.Inventory.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Mediator.Abstractions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />

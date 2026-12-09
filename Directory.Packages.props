@@ -45,6 +45,11 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Notifications">
+    <!-- Email over the organization's SMTP server (M02 notifications). -->
+    <PackageVersion Include="MailKit" Version="5.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Service defaults">
     <!-- Telemetry, health checks, resilience and logging shared by every host. -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />

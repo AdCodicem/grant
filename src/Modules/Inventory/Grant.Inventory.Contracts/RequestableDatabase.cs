@@ -43,3 +43,7 @@ public sealed record ListRequestableDatabases(IReadOnlyCollection<DatabaseId> Id
 /// <param name="User">The user.</param>
 /// <param name="Groups">The user's groups, as their session gives them.</param>
 public sealed record ListOwnedDatabases(UserId User, IReadOnlyCollection<GroupName> Groups) : IQuery<IReadOnlyList<RequestableDatabase>>;
+
+/// <summary>Lists the governed databases of environments of <paramref name="Kind"/>, in no particular order.</summary>
+/// <param name="Kind">The environment kind.</param>
+public sealed record ListGovernedDatabasesOfKind(EnvironmentKind Kind) : IQuery<IReadOnlyList<RequestableDatabase>>;

@@ -58,6 +58,20 @@ public sealed class ListOwnedDatabasesHandler(InventoryDbContext db)
     }
 }
 
+/// <summary>Answers the Access module's <see cref="ListGovernedDatabasesOfKind"/>.</summary>
+public sealed class ListGovernedDatabasesOfKindHandler(InventoryDbContext db)
+    : IQueryHandler<ListGovernedDatabasesOfKind, IReadOnlyList<RequestableDatabase>>
+{
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<RequestableDatabase>> Handle(ListGovernedDatabasesOfKind query, CancellationToken cancellationToken)
+        => await db.Databases
+            .AsNoTracking()
+            .Where(database => database.RetiredAt == null
+                && db.Environments.Any(environment => environment.Name == database.Environment && environment.Kind == query.Kind))
+            .ToRequestable(db)
+            .ToListAsync(cancellationToken);
+}
+
 internal static class RequestableProjection
 {
     public static IQueryable<RequestableDatabase> ToRequestable(this IQueryable<ManagedDatabase> databases, InventoryDbContext db)

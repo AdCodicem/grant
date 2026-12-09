@@ -26,6 +26,8 @@ COPY src/Modules/Audit/Grant.Audit.Contracts/Grant.Audit.Contracts.csproj src/Mo
 COPY src/Modules/Audit/Grant.Audit/Grant.Audit.csproj src/Modules/Audit/Grant.Audit/
 COPY src/Modules/Credentials/Grant.Credentials.Contracts/Grant.Credentials.Contracts.csproj src/Modules/Credentials/Grant.Credentials.Contracts/
 COPY src/Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj src/Modules/Credentials/Grant.Credentials/
+COPY src/Modules/Identity/Grant.Identity.Contracts/Grant.Identity.Contracts.csproj src/Modules/Identity/Grant.Identity.Contracts/
+COPY src/Modules/Identity/Grant.Identity/Grant.Identity.csproj src/Modules/Identity/Grant.Identity/
 COPY src/Modules/Inventory/Grant.Inventory.Contracts/Grant.Inventory.Contracts.csproj src/Modules/Inventory/Grant.Inventory.Contracts/
 COPY src/Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj src/Modules/Inventory/Grant.Inventory/
 RUN dotnet restore src/Grant.Host/Grant.Host.csproj

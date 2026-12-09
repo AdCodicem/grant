@@ -10,6 +10,7 @@
     <ProjectReference Include="../Modules/Access/Grant.Access/Grant.Access.csproj" />
     <ProjectReference Include="../Modules/Audit/Grant.Audit/Grant.Audit.csproj" />
     <ProjectReference Include="../Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj" />
+    <ProjectReference Include="../Modules/Identity/Grant.Identity/Grant.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>

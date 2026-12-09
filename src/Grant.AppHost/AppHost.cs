@@ -27,8 +27,9 @@ targetSqlServer.AddDatabase("hr");
 // Development OIDC provider. A plain container: the Aspire Keycloak integration is
 // preview only. The realm (the `grant` client, its roles and groups, the users alice,
 // an inventory administrator, and bob, a reader in the sales-dba group) is imported
-// from ./Realms; the client secret and the users' password come from secret
-// parameters, never from the file.
+// from ./Realms, with SSO sessions as long as Grant's (8 hours idle, 12 at most) so that
+// its five-minute refreshes keep working; the client secret and the users' password come
+// from secret parameters, never from the file.
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", secret: true);
 var oidcClientSecret = builder.AddParameter("oidc-client-secret", secret: true);
 var devUserPassword = builder.AddParameter("dev-user-password", secret: true);

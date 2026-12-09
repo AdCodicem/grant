@@ -4,6 +4,8 @@
   "displayName": "Grant (local development)",
   "sslRequired": "none",
   "registrationAllowed": false,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 43200,
   "roles": {
     "realm": [
       {

@@ -11,7 +11,8 @@ Grant governs access to production databases. One container image runs one
 ASP.NET Core host that serves the React single-page application, signs users in
 with an external OpenID Connect provider (backend for frontend: the browser
 holds a session cookie, never a token), and exposes an HTTP API under `/api`.
-The host is a modular monolith: Inventory (the governed databases), Access
+The host is a modular monolith: Identity (the people who signed in and the keys
+that encrypt their sessions), Inventory (the governed databases), Access
 (requests, approvals, time-bound grants), Audit (the record of every decision
 and action) and Credentials (short-lived accounts on the governed databases),
 each owning one schema in Grant's PostgreSQL database; Policies and Console
@@ -23,7 +24,7 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Actor | Can do | Through |
 | --- | --- | --- |
 | Anonymous visitor | Load the SPA's static files, start a sign-in, read `/alive` and `/health` | The host, no session |
-| Signed-in user | Read the inventory; later: request access, see their grants | The SPA and `/api`, with the session cookie |
+| Signed-in user | Read the inventory, find people who signed in by name or email; later: request access, see their grants | The SPA and `/api`, with the session cookie |
 | Inventory administrator (`grant-inventory-admin` role) | Define environments; register, change and retire databases; check Grant's connection to them, which uses Grant's privileged credential; change the environment kinds' approval policies | `/api/inventory`, `/api/access/policies`, `X-CSRF` header on writes |
 | Database owner (a user or group a database names) | Give the database its own approval policy, or remove it | `/api/access/databases/{id}/policy`, `X-CSRF` header on writes |
 | Approver (planned, Access module) | Approve or refuse another user's request | `/api/access` |
@@ -35,8 +36,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Interface | Direction | Protocol, authentication |
 | --- | --- | --- |
 | Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls |
-| Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store |
-| Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account |
+| Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store; every five minutes of an active session, a `refresh_token` grant at the token endpoint and a call to the userinfo endpoint with the new access token, whose answers replace the user's roles and groups; a refused or failed refresh ends the session |
+| Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account (one bundle per module with a schema); the Data Protection keys that encrypt session cookies, encrypted with the certificate the platform mounts (`DataProtection:Certificate:*`) |
 | Inventory's connection check to governed databases | Outbound, on an administrator's request | Npgsql and Microsoft.Data.SqlClient to the host, port and catalog registered; Grant's privileged account on the server, read from the secret the database names (configuration `ConnectionSecrets:<name>` until M10), only for a host and port the secret names; always TLS, with certificate validation unless the secret trusts the server; SCRAM only on PostgreSQL; no pooling, 10-second timeouts; only an outcome and the server's version reach the browser |
 | Modules to governed databases (planned): Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | The same drivers and privileged account, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
 | Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
@@ -58,6 +59,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 - **Database drivers**: Npgsql (PostgreSQL License) for Grant's own store and
   the governed PostgreSQL servers, Microsoft.Data.SqlClient (MIT) for the
   governed SQL Server and Azure SQL servers.
+- **Session keys**: Microsoft.AspNetCore.DataProtection.EntityFrameworkCore
+  (MIT) keeps the Data Protection key ring in the `identity` schema.
 - **Licenses**: permissive only in what ships (MIT, Apache-2.0, BSD, ISC,
   PostgreSQL); `.github/dependency-review-config.yml` holds the allow list.
   Commercial or relicensed packages (MediatR 13+, AutoMapper 15+,

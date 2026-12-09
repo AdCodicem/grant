@@ -2,9 +2,10 @@
 
 The most likely and most damaging security problems for this project, and
 what addresses each. Reviewed at each minor release and whenever a new kind of
-component or external interface is added. Last review: 2026-12-08 (each
-secret bound to its servers, every PostgreSQL check encrypted and SCRAM only,
-closing the M01 review's #54 and #55).
+component or external interface is added. Last review: 2026-12-09 (sessions
+refreshed at the identity provider every five minutes and ended when it
+refuses, a 12-hour session lifetime, the session keys kept in Grant's database
+encrypted with a certificate, the people directory; #56, #57).
 
 ## What is at stake
 
@@ -30,7 +31,7 @@ to production databases is a direct path to them.
 | 8 | Authorization bypass: a user obtains access that was not approved, or keeps it past its expiry | Medium, high | Deny by default; every grant checked server-side with an expiry; tests for each authorization rule; CodeQL and the .NET security analyzers |
 | 9 | SQL injection or privilege escalation through queries Grant runs or relays | Medium, high | Parameterized queries only; Grant's own database accounts hold the least privilege; statements relayed on a user's behalf run under that user's granted rights, never Grant's |
 | 10 | Audit trail tampering or loss | Low, high | Append-only audit records, written before the action they describe completes; the audit store is not writable through the application's normal paths |
-| 11 | Account takeover of a Grant user, or a forged approval | Medium, high | Authentication delegated to an identity provider with multi-factor authentication; approvals bound to an identity other than the requester's; anti-forgery and secure cookies on the web front end |
+| 11 | Account takeover of a Grant user, a forged approval, or a role kept after the provider removed it | Medium, high | Authentication delegated to an identity provider with multi-factor authentication; approvals bound to an identity other than the requester's; anti-forgery and secure cookies on the web front end; every five minutes (`Authentication:Session:RefreshInterval`) the session is refreshed at the provider and its roles and groups replaced, so a removed role or group, or a disabled account, stops counting within that interval; a refused or failed refresh ends the session (fail closed), and a session lasts 12 hours at most however active ([#56](https://github.com/AdCodicem/grant/issues/56)); the cookie, which carries the provider's tokens, is encrypted with Data Protection keys kept in the `identity` schema, themselves encrypted at rest with an RSA certificate the platform provides, without which Grant does not start outside development: a copy of the database or of its backups does not decrypt sessions ([#57](https://github.com/AdCodicem/grant/issues/57)) |
 
 ## Attack surface and critical paths
 
@@ -40,6 +41,7 @@ Every way untrusted input reaches code that runs with someone's privileges.
 | --- | --- | --- | --- |
 | HTTP API and React front end | Requests, tokens, request and approval payloads, SQL text submitted by users | Grant's service identity | Authentication on every endpoint, server-side authorization, input validation, CodeQL and the .NET security analyzers |
 | Connections to target databases (Inventory's connection check, M01) | The host, port and catalog an inventory administrator registered; the server's answers and errors | Grant's privileged credential for that server | Administrators only (`inventory.write`); connection strings built by the drivers' builders, never by concatenation; the credential only for a host and port its secret names (`secret-not-allowed` otherwise, the credential unread), compared exactly, with no name resolved ([#54](https://github.com/AdCodicem/grant/issues/54)); always TLS, validated unless the secret trusts the server, on both engines ([#55](https://github.com/AdCodicem/grant/issues/55)); on PostgreSQL SCRAM only, with channel binding where the server offers it, so no server gets the password itself; no pooling, 10-second timeouts; the browser gets an outcome and the server's version, never the server's error, which goes to the logs; the check opens no connection unless a secret names the host, but an entry without a port lets an administrator probe every port of that host: name ports, and restrict Grant's egress to the database networks. Whoever controls a server a secret names, or its name in DNS, still receives the credential: SQL Server's login only obfuscates it inside the TLS session, and a trusted certificate is not validated |
+| Session refresh at the identity provider (M02) | The provider's token and userinfo answers, its discovery document and signing keys | The client's secret and each user's refresh token | Only the configured authority's endpoints, over the authentication handler's HTTP client; the new ID token validated as at sign-in (issuer, audience, lifetime from `TimeProvider`, the signature when it has one: it comes straight from the provider over TLS) and its subject, like the userinfo answer's, must be the session's own, or the session ends; no `scope` sent, so a refresh never widens the grant; any failure ends the session; tokens never logged |
 | Container image (`container.yml`) | Base images and packages | The build job, with no write token | Base images pinned by digest, Grype scan blocking critical and high findings, provenance, SBOM and attestation |
 | Pull requests (`ci.yml`, `lint.yml`, `codeql.yml`) | Untrusted code, titles, branch names | A read-only token, no secret | No `pull_request_target`; untrusted values through `env:` only; zizmor, CodeQL and dependency review; `gate` required before merge |
 | Weekly link check (`links.yml`) | The external pages the documents cite | A read-only token (`contents: read`), no secret | Schedule and manual dispatch only; lychee reads pages and runs nothing from them; a failure only notifies the maintainer |
@@ -60,6 +62,16 @@ Every way untrusted input reaches code that runs with someone's privileges.
   iteration count, and the key derivation cannot be interrupted: a huge count
   holds a CPU core of Grant's host past the check's timeout. Validate
   certificates in production.
+- A role or group removed at the provider still counts for up to
+  `Authentication:Session:RefreshInterval` (five minutes by default), and a
+  session ended at the provider lasts as long in Grant. A provider that refuses
+  a reused refresh token without a grace period can end a session when two
+  requests refresh it at once.
+- Every signed-in user can read the people directory (names, emails and
+  subjects of the people who signed in), so that screens show and pick people
+  by name.
+- In development, without `DataProtection:Certificate:Path`, the session keys
+  are stored in Grant's database in clear.
 - The application's own controls (rows 7 to 11) are design goals while the
   application is being built; each is reviewed again when the component that
   implements it lands, with `/security:harden`.

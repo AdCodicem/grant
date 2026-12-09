@@ -8,7 +8,7 @@ namespace Grant.ArchitectureTests;
 /// <summary>The modular monolith's rules: see docs/architecture.md.</summary>
 public sealed class ModuleTests
 {
-    private static readonly string[] Modules = ["Inventory", "Access", "Audit", "Credentials"];
+    private static readonly string[] Modules = ["Inventory", "Access", "Audit", "Credentials", "Identity"];
 
     private static readonly Architecture Architecture = new ArchLoader()
         .LoadAssemblies(
@@ -20,7 +20,9 @@ public sealed class ModuleTests
             typeof(Grant.Inventory.Contracts.DatabaseId).Assembly,
             typeof(Grant.Access.AccessModule).Assembly,
             typeof(Grant.Audit.AuditModule).Assembly,
-            typeof(Grant.Credentials.CredentialsModule).Assembly)
+            typeof(Grant.Credentials.CredentialsModule).Assembly,
+            typeof(Grant.Identity.IdentityModule).Assembly,
+            typeof(Grant.Identity.Contracts.EmailAddress).Assembly)
         .Build();
 
     public static TheoryData<string, string> ModulePairs()
@@ -48,7 +50,7 @@ public sealed class ModuleTests
     [Fact]
     public void SharedKernel_should_not_depend_on_any_module()
         => Types().That().ResideInNamespaceMatching(@"^Grant\.SharedKernel(\..*)?$")
-            .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^Grant\.(Inventory|Access|Audit|Credentials)(\..*)?$"))
+            .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^Grant\.(Inventory|Access|Audit|Credentials|Identity)(\..*)?$"))
             .Because("every module depends on the shared kernel; the reverse would tie the modules together")
             .Check(Architecture);
 

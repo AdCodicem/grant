@@ -1,4 +1,5 @@
 using Grant.Access;
+using Grant.Identity;
 using Grant.Inventory;
 using Grant.MigrationService;
 using Grant.SharedKernel.Auditing;
@@ -16,6 +17,7 @@ builder.Services.AddScoped<ICurrentActor, SystemActor>();
 builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddInventoryData();
 builder.Services.AddAccessData();
+builder.Services.AddIdentityData();
 builder.Services.AddHostedService<MigrationWorker>();
 
 await builder.Build().RunAsync();

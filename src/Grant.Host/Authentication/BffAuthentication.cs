@@ -11,16 +11,22 @@ internal static class BffClaims
     public const string Subject = "sub";
     public const string Name = "name";
     public const string Roles = "roles";
+    public const string Email = "email";
 }
 
 /// <summary>
 /// Backend for frontend: no script in the page can read a token. The host signs the user
 /// in with OpenID Connect (authorization code with PKCE) and keeps the tokens encrypted in
-/// a <c>__Host-</c> cookie (HttpOnly, Secure, SameSite=Strict) that only it can read.
+/// a <c>__Host-</c> cookie (HttpOnly, Secure, SameSite=Strict) that only it can read. The
+/// session follows the provider: <see cref="SessionCookieEvents"/> refreshes it with its
+/// refresh token every few minutes and ends it after a fixed lifetime.
 /// </summary>
 internal static class BffAuthentication
 {
     private const string CookieName = "__Host-grant";
+
+    // The subject, the name and the email address Grant records; operators add more scopes.
+    private static readonly string[] StandardScopes = ["openid", "profile", "email"];
 
     public static WebApplicationBuilder AddBffAuthentication(this WebApplicationBuilder builder)
     {
@@ -28,6 +34,12 @@ internal static class BffAuthentication
             .BindConfiguration(OidcSettings.Section)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.Services.AddOptions<SessionSettings>()
+            .BindConfiguration(SessionSettings.Section)
+            .Validate(settings => settings.IsValid, $"{SessionSettings.Section}: RefreshInterval and Lifetime are positive, the interval no longer than the lifetime.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<ProviderSessionRefresher>();
+        builder.Services.AddScoped<SessionCookieEvents>();
 
         builder.Services
             .AddAuthentication(options =>
@@ -43,23 +55,15 @@ internal static class BffAuthentication
                 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.Cookie.SameSite = SameSiteMode.Strict;
                 options.Cookie.Path = "/";
+                // Idle sessions end after 8 hours; active ones after Authentication:Session:Lifetime.
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
                 options.SlidingExpiration = true;
-                options.Events.OnRedirectToLogin = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    return Task.CompletedTask;
-                };
-                options.Events.OnRedirectToAccessDenied = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    return Task.CompletedTask;
-                };
+                options.EventsType = typeof(SessionCookieEvents);
             })
             .AddOpenIdConnect();
 
         builder.Services.AddOptions<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
-            .Configure<IOptions<OidcSettings>>((options, settings) =>
+            .Configure<IOptions<OidcSettings>, TimeProvider>((options, settings, timeProvider) =>
             {
                 var oidc = settings.Value;
                 options.Authority = oidc.Authority;
@@ -73,10 +77,16 @@ internal static class BffAuthentication
                 options.MapInboundClaims = false;
                 options.GetClaimsFromUserInfoEndpoint = true;
                 options.Scope.Clear();
-                options.Scope.Add("openid");
-                options.Scope.Add("profile");
+                foreach (var scope in StandardScopes.Union(oidc.AdditionalScopes, StringComparer.Ordinal))
+                {
+                    options.Scope.Add(scope);
+                }
+
                 options.TokenValidationParameters.NameClaimType = BffClaims.Name;
                 options.TokenValidationParameters.RoleClaimType = BffClaims.Roles;
+                // ID tokens expire by TimeProvider's clock, at sign-in and at each refresh alike.
+                options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters)
+                    => IsWithinLifetime(notBefore, expires, parameters.ClockSkew, timeProvider.GetUtcNow());
                 options.Events.OnRedirectToIdentityProviderForSignOut = AnswerSignOutLocation;
             });
 
@@ -127,6 +137,16 @@ internal static class BffAuthentication
         context.Response.StatusCode = StatusCodes.Status200OK;
         return context.Response.WriteAsJsonAsync(new SignOutLocation(context.ProtocolMessage.CreateLogoutRequestUrl()));
     }
+
+    /// <summary>
+    /// The lifetime check IdentityModel would make, against <paramref name="now"/>: an expiry is
+    /// required, and the token is valid from its <c>nbf</c> to its <c>exp</c>, give or take the skew.
+    /// </summary>
+    internal static bool IsWithinLifetime(DateTime? notBefore, DateTime? expires, TimeSpan skew, DateTimeOffset now)
+        => expires is { } expiresAt
+            && new DateTimeOffset(expiresAt.ToUniversalTime()) >= now - skew
+            && (notBefore is not { } notBeforeAt || new DateTimeOffset(notBeforeAt.ToUniversalTime()) <= now + skew)
+            && (notBefore is null || notBefore <= expires);
 
     // Only a local path: an absolute URL here would make the login an open redirect.
     private static string LocalUrlOrRoot(string? returnUrl)

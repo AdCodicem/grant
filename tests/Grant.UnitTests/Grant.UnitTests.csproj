@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Modules/Access/Grant.Access/Grant.Access.csproj" />
     <ProjectReference Include="../../src/Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj" />
+    <ProjectReference Include="../../src/Modules/Identity/Grant.Identity/Grant.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>

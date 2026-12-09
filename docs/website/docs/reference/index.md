@@ -29,6 +29,7 @@ an interactive reference at `/scalar`.
 | `GET` | `/api/access/databases/{id}/policy` | signed in | Reads the approval policy that decides a database's requests |
 | `PUT` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Gives a database its own approval policy, or replaces it |
 | `DELETE` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Removes a database's own policy: it follows its kind's again |
+| `GET` | `/api/identity/people` | signed in | Finds people who signed in: `?search=` by name, email or subject, repeated `?subject=` by subject |
 
 Enumerations travel as lowercase names:
 
@@ -137,6 +138,16 @@ is `428`, with an outdated one `412`; read the policy again, then retry. A
 default policy, or a database following its kind, has no version: send no
 `If-Match` to store the first one.
 
+## People
+
+`GET /api/identity/people` answers `[{ "subject", "name", "email" }]` by name,
+`name` and `email` `null` when the provider gave none. It knows only the people
+who signed in, as of their last sign-in or session refresh. `?search=` (1 to 100
+characters) matches a name or an email that contains the text, or a subject that
+starts with it, case aside, and answers at most 20 people. `?subject=`, repeated
+up to 100 times, resolves those subjects and leaves out the unknown ones. Both
+together search among the subjects; neither answers `400`.
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |
@@ -144,6 +155,13 @@ default policy, or a database following its kind, has no version: send no
 | `GET` | `/bff/login?returnUrl=/` | Signs in with the OpenID Connect provider |
 | `POST` | `/bff/logout` | Ends the session (needs `X-CSRF: 1`) |
 | `GET` | `/bff/user` | The signed-in user (subject, name, roles, groups), or `401` |
+
+Every 5 minutes (`Authentication:Session:RefreshInterval`), the next request
+refreshes the session at the provider and takes the user's roles and groups from
+the new ID token. A session lasts 12 hours from its sign-in
+(`Authentication:Session:Lifetime`), and ends after 8 hours without a request.
+A refused or failed refresh, or the end of its lifetime, ends the session: that
+request answers `401`.
 
 ## Health
 

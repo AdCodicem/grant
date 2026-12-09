@@ -13,7 +13,8 @@ can become services later, because they only know each other's contracts.
 ```text
 src/
   Grant.Host/                 The only web host: composition root, backend for frontend
-                              (OIDC sign-in, session cookie), the /api group, the SPA's files
+                              (OIDC sign-in, session cookie refreshed at the provider),
+                              the /api group, the SPA's files
   Grant.MigrationService/     One-shot worker: applies every module's migrations, then exits
   Grant.AppHost/              Aspire, local development only: PostgreSQL, Keycloak, sample
                               target databases, the host and the SPA
@@ -35,6 +36,7 @@ tests/
 
 | Module | Capability | State |
 | --- | --- | --- |
+| Identity | The people who signed in (subject, name, email, groups, last seen), found by name or by group; the Data Protection keys that encrypt sessions | M02: the people directory, recorded at sign-in and session refresh, and the session keys |
 | Inventory | The databases Grant governs: engine, environment, endpoint, catalog, owners, the reference to Grant's connection | M01: environments and their kind, hosting, owners, edit and retire, the connection check, and its screens in the SPA |
 | Access | Access requests, their approval by someone other than the requester, time-bound grants, break-glass | Skeleton; M02, M06 |
 | Audit | The append-only record of every decision and action, and the statements collected from the engines' own audit | Skeleton; M03, M05 |
@@ -87,7 +89,11 @@ tests/
 - **A new module**: `Grant.<Module>` and `Grant.<Module>.Contracts` under
   `src/Modules/<Module>/`, an `Add<Module>Module` and `Map<Module>Endpoints`
   called from `Grant.Host/Program.cs`, its schema registered as an
-  `IModuleDatabase`, and its name added to `ModuleTests.Modules`.
+  `IModuleDatabase` (in `Grant.MigrationService` too), and its name added to
+  `ModuleTests.Modules` and to the module names `Grant.SharedKernel` may not
+  depend on; its projects copied in the `Dockerfile`, and, once it has
+  migrations, its `has-pending-model-changes` check in `ci.yml` and its
+  migrations bundle in `preview.yml` and `release.yml`.
 - **Cross-module behavior**: through the other module's `Contracts` (a query it
   answers, a message it publishes); decide in an ADR (`docs/adr/`) when it
   introduces messaging or an outbox.

@@ -24,6 +24,10 @@
     <Project Path="src/Modules/Credentials/Grant.Credentials.Contracts/Grant.Credentials.Contracts.csproj" />
     <Project Path="src/Modules/Credentials/Grant.Credentials/Grant.Credentials.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Grant.Identity.Contracts/Grant.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/Grant.Identity/Grant.Identity.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Inventory/">
     <Project Path="src/Modules/Inventory/Grant.Inventory.Contracts/Grant.Inventory.Contracts.csproj" />
     <Project Path="src/Modules/Inventory/Grant.Inventory/Grant.Inventory.csproj" />

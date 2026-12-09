@@ -119,6 +119,8 @@ jobs:
       # runs each one against the environment's database, with an account that
       # may change the schema, before the new image starts:
       #   ./grant-inventory-migrations-linux-x64 --connection "$CONNECTION"
+      #   ./grant-access-migrations-linux-x64 --connection "$CONNECTION"
+      #   ./grant-identity-migrations-linux-x64 --connection "$CONNECTION"
       - name: Build the migrations bundles
         run: |
           dotnet tool restore
@@ -131,6 +133,10 @@ jobs:
             --target-runtime linux-x64 -p:Version="$VERSION" \
             --output dist/migrations/grant-access-migrations-linux-x64 \
             --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
+          dotnet ef migrations bundle --configuration Release --self-contained \
+            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --output dist/migrations/grant-identity-migrations-linux-x64 \
+            --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
 
       - name: Digests
         run: |

@@ -13,6 +13,7 @@ public sealed class SchemaTests
             typeof(Grant.Access.AccessModule).Assembly,
             typeof(Grant.Audit.AuditModule).Assembly,
             typeof(Grant.Credentials.CredentialsModule).Assembly,
+            typeof(Grant.Identity.IdentityModule).Assembly,
         }
         .SelectMany(assembly => assembly.GetTypes())
         .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(DbContext))),

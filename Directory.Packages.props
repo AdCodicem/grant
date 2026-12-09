@@ -36,6 +36,8 @@
 
   <ItemGroup Label="Data">
     <PackageVersion Include="Aspire.Npgsql" Version="17.0.1" />
+    <!-- The Data Protection keys that encrypt sessions, kept in the identity schema (M02). -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
     <!-- The SQL Server driver: the connection check (M01), then accounts on SQL Server (M04). -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />

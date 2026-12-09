@@ -1,5 +1,7 @@
+using Grant.IntegrationTests.Identity;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,23 +9,28 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
 using Respawn;
+using Respawn.Graph;
 using Serilog.Core;
 using Testcontainers.PostgreSql;
 
 namespace Grant.IntegrationTests;
 
 /// <summary>
-/// The host against a real PostgreSQL in a container, migrated as production migrates
-/// it, with a test authentication scheme in place of OpenID Connect and a fixed clock.
+/// The host against a real PostgreSQL in a container, migrated as production migrates it, with
+/// a fixed clock. A request carrying the test headers signs in with the test scheme; any other
+/// goes through the real session cookie, issued by the OpenID Connect handler against
+/// <see cref="Provider"/>, which plays the provider in the process. The Data Protection keys
+/// are encrypted with <see cref="TestCertificate.Shared"/>, as outside Development they must be.
 /// </summary>
 public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
 
-    public const string EndSessionEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/logout";
+    public const string EndSessionEndpoint = FakeIdentityProvider.EndSessionEndpoint;
+
+    private const string TestOrCookieScheme = "TestOrCookie";
 
     private PostgreSqlContainer? _postgres;
     private Respawner? _respawner;
@@ -33,6 +40,12 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     private string ConnectionString { get; set; } = "Host=localhost;Database=unavailable";
 
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>The OpenID Connect provider the host talks to, in the process.</summary>
+    public FakeIdentityProvider Provider => field ??= new FakeIdentityProvider(Clock);
+
+    /// <summary>The connection string of the test database, for tests that read a table directly.</summary>
+    public string DatabaseConnectionString => ConnectionString;
 
     /// <summary>Changes a configuration value of the running host, as a platform would.</summary>
     public void SetSetting(string key, string? value) => Services.GetRequiredService<IConfiguration>()[key] = value;
@@ -65,8 +78,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.Postgres,
-            SchemasToInclude = ["inventory", "access"],
-            TablesToIgnore = ["__EFMigrationsHistory"],
+            SchemasToInclude = ["inventory", "access", "identity"],
+            // The key ring stays: the running host keeps using the key it holds in memory.
+            TablesToIgnore = ["__EFMigrationsHistory", new Table("identity", "data_protection_keys")],
         });
         IsAvailable = true;
     }
@@ -83,6 +97,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         await _respawner.ResetAsync(connection);
         // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
         Clock.AdjustTime(Now);
+        Provider.Reset();
     }
 
     /// <summary>A client that signs in as <paramref name="subject"/> with <paramref name="roles"/>, or anonymous.</summary>
@@ -104,8 +119,10 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseEnvironment("Testing");
         // Read when the host builds, after the container started.
         builder.UseSetting("ConnectionStrings:grantdb", ConnectionString);
-        builder.UseSetting("Authentication:Oidc:Authority", "https://identity.invalid/realms/grant");
-        builder.UseSetting("Authentication:Oidc:ClientId", "grant");
+        builder.UseSetting("Authentication:Oidc:Authority", FakeIdentityProvider.Issuer);
+        builder.UseSetting("Authentication:Oidc:ClientId", FakeIdentityProvider.ClientId);
+        builder.UseSetting("DataProtection:Certificate:Path", TestCertificate.Shared.PfxPath);
+        builder.UseSetting("DataProtection:Certificate:Password", TestCertificate.Shared.Password);
 
         builder.ConfigureTestServices(services =>
         {
@@ -114,19 +131,22 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             // host of the run: Serilog's static logger may route one host's events to another's.
             services.AddSingleton<ILogEventSink>(CapturedLogs.Shared);
             services.AddAuthentication(TestAuthenticationHandler.SchemeName)
-                .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
-            // The provider's metadata, as discovery would read it: no call leaves the test.
+                .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { })
+                .AddPolicyScheme(TestOrCookieScheme, displayName: null, options => options.ForwardDefaultSelector = context =>
+                    context.Request.Headers.ContainsKey(TestAuthenticationHandler.SubjectHeader)
+                        ? TestAuthenticationHandler.SchemeName
+                        : CookieAuthenticationDefaults.AuthenticationScheme);
+            // The provider's metadata, as discovery would read it, and its endpoints behind the
+            // back channel: no call leaves the test.
             services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
-                options.Configuration = new OpenIdConnectConfiguration
-                {
-                    Issuer = "https://identity.invalid/realms/grant",
-                    AuthorizationEndpoint = "https://identity.invalid/realms/grant/protocol/openid-connect/auth",
-                    EndSessionEndpoint = EndSessionEndpoint,
-                });
+            {
+                options.Configuration = Provider.Configuration;
+                options.Backchannel = new HttpClient(Provider, disposeHandler: false);
+            });
             services.PostConfigure<AuthenticationOptions>(options =>
             {
-                options.DefaultScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
+                options.DefaultScheme = TestOrCookieScheme;
+                options.DefaultChallengeScheme = TestOrCookieScheme;
             });
         });
     }
@@ -134,6 +154,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+        Provider.Dispose();
         if (_postgres is not null)
         {
             await _postgres.DisposeAsync();

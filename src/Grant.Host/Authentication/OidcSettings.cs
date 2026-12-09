@@ -29,4 +29,11 @@ internal sealed class OidcSettings
 
     /// <summary>Only a local provider over plain HTTP turns this off.</summary>
     public bool RequireHttpsMetadata { get; set; } = true;
+
+    /// <summary>
+    /// Scopes requested in addition to <c>openid</c>, <c>profile</c> and <c>email</c>: what the
+    /// provider needs to issue a refresh token (<c>offline_access</c> for Entra ID), or the claims
+    /// Grant reads.
+    /// </summary>
+    public IList<string> AdditionalScopes { get; } = [];
 }

@@ -4,6 +4,7 @@ using Grant.Access;
 using Grant.Audit;
 using Grant.Credentials;
 using Grant.Host.Authentication;
+using Grant.Identity;
 using Grant.Inventory;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Identity;
@@ -45,6 +46,7 @@ builder.Services.AddAuthorizationBuilder()
     // Deny by default: every endpoint needs a signed-in user unless it says otherwise.
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
+builder.AddIdentityModule();
 builder.Services
     .AddInventoryModule()
     .AddAccessModule()
@@ -76,6 +78,7 @@ api.MapInventoryEndpoints();
 api.MapAccessEndpoints();
 api.MapAuditEndpoints();
 api.MapCredentialsEndpoints();
+api.MapIdentityEndpoints();
 // An unknown API route is a 404, never the SPA's page.
 api.MapFallback(() => TypedResults.NotFound());
 

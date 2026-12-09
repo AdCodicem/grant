@@ -73,6 +73,8 @@ jobs:
             --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
           dotnet ef migrations has-pending-model-changes --no-build --configuration Release \
             --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
+          dotnet ef migrations has-pending-model-changes --no-build --configuration Release \
+            --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
 
       # Microsoft.Testing.Platform mode (global.json `test.runner`). Integration
       # tests use Testcontainers: ubuntu-latest runners have Docker, and CI=true

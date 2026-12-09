@@ -24,6 +24,7 @@ dotnet build --configuration Release
 dotnet test --configuration Release        # integration tests need Docker; they skip without it locally
 dotnet tool restore && dotnet ef migrations has-pending-model-changes --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
 dotnet ef migrations has-pending-model-changes --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
+dotnet ef migrations has-pending-model-changes --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
 
 # React front end (CI: react-*), from src/web
 pnpm install --frozen-lockfile
@@ -153,3 +154,10 @@ touches what a claim rests on updates its evidence in the same pull request:
   must be opened through Vite, not through the host's port.
 - Node.js 26 ships no corepack: the Dockerfile installs the pnpm version that
   `src/web/package.json` pins in `packageManager`.
+- Outside `Development` the host refuses to start without
+  `DataProtection:Certificate:Path`: the integration tests set it from
+  `TestCertificate`, a certificate generated at run time.
+- The session cookie is refreshed through `SessionCookieEvents`, which needs
+  the provider's tokens: integration tests that sign in through `Browser` go
+  through `FakeIdentityProvider`; the others authenticate with the
+  `X-Test-Subject` header and skip the refresh.

@@ -24,6 +24,11 @@ an interactive reference at `/scalar`.
 | `PUT` | `/api/inventory/databases/{id}/profiles` | `grant-inventory-admin` role | Replaces the access profiles a database offers |
 | `POST` | `/api/inventory/databases/{id}/retire` | `grant-inventory-admin` role | Retires a database |
 | `POST` | `/api/inventory/databases/{id}/connection-check` | `grant-inventory-admin` role | Checks Grant's connection to the database's server |
+| `GET` | `/api/access/policies` | signed in | Lists the approval policy of each environment kind |
+| `PUT` | `/api/access/policies/{kind}` | `grant-inventory-admin` role | Changes an environment kind's approval policy |
+| `GET` | `/api/access/databases/{id}/policy` | signed in | Reads the approval policy that decides a database's requests |
+| `PUT` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Gives a database its own approval policy, or replaces it |
+| `DELETE` | `/api/access/databases/{id}/policy` | owner of the database, or `grant-inventory-admin` role | Removes a database's own policy: it follows its kind's again |
 
 Enumerations travel as lowercase names:
 
@@ -84,6 +89,32 @@ the outcome is one of:
 | `failed` | Anything else; Grant's logs say more |
 
 The server's own error never reaches the browser.
+
+## Approval policies
+
+A policy decides how a request for a database is approved:
+`{ "approvals": 1, "maxDuration": "08:00:00", "autoApproval": { "upTo": "read", "maxDuration": "1.00:00:00" } }`.
+
+| Member | Means |
+| --- | --- |
+| `approvals` | How many distinct owners, none of them the requester, approve a request: `1` or `2` |
+| `maxDuration` | The longest duration a request may ask for: whole minutes, from `00:15:00` to `90.00:00:00` |
+| `autoApproval` | Up to which profile and for how long the policy approves a request alone, no longer than `maxDuration`; `null` for never (send the member explicitly) |
+
+Each environment kind has a policy, Grant's default until an inventory
+administrator changes it: `production` asks one approval for at most 8 hours
+and never approves alone; `non-production` asks one approval for at most 7 days
+and approves `read` for up to a day alone. A database follows its kind's policy
+until an owner or an administrator gives it its own; removing that makes it
+follow its kind again. A request is judged by the policy in force when it is
+submitted. `GET /api/access/databases/{id}/policy` says which applies:
+`"source": "environment-kind"` or `"database"`.
+
+A stored policy carries a `version`, also sent as the `ETag` header. A change
+or removal of a stored policy sends it back in `If-Match`: without it the answer
+is `428`, with an outdated one `412`; read the policy again, then retry. A
+default policy, or a database following its kind, has no version: send no
+`If-Match` to store the first one.
 
 ## Session (backend for frontend)
 

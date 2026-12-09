@@ -1,4 +1,5 @@
 using Grant.Inventory.Connectivity;
+using Grant.Inventory.Contracts;
 using Grant.Inventory.Features.ChangeOwners;
 using Grant.Inventory.Features.ChangeProfiles;
 using Grant.Inventory.Features.CheckConnection;
@@ -32,7 +33,7 @@ public static class InventoryModule
     public const string WritePolicy = "inventory.write";
 
     /// <summary>The role that grants <see cref="WritePolicy"/>.</summary>
-    public const string AdministratorRole = "grant-inventory-admin";
+    public const string AdministratorRole = InventoryRoles.Administrator;
 
     /// <summary>Registers the module's data access: its <see cref="InventoryDbContext"/> and its schema for the migration service.</summary>
     /// <remarks>Expects an <see cref="NpgsqlDataSource"/> and an <see cref="AuditInterceptor"/> in the container.</remarks>

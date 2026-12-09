@@ -65,7 +65,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.Postgres,
-            SchemasToInclude = ["inventory"],
+            SchemasToInclude = ["inventory", "access"],
             TablesToIgnore = ["__EFMigrationsHistory"],
         });
         IsAvailable = true;

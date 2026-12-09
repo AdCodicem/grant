@@ -14,16 +14,21 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { DatabaseAccess } from "../access/DatabaseAccess";
+import { RequestAccessForm } from "../access/RequestAccessForm";
 import { ApiError, errorMessage, isStaleVersion } from "../api/client";
 import {
   getDatabase,
   retireDatabase,
   type DatabaseDetails,
 } from "../api/inventory";
+import type { SessionUser } from "../api/session";
+import { Field } from "../components/Field";
 import { StaleVersionAlert } from "../components/StaleVersionAlert";
+import { formatInstant } from "../format";
 import { ConnectionCheck } from "../inventory/ConnectionCheck";
 import { KindBadge } from "../inventory/KindBadge";
 import { engineLabels, hostingLabels } from "../inventory/labels";
@@ -31,7 +36,10 @@ import { OwnersEditor } from "../inventory/OwnersEditor";
 import { ProfilesEditor } from "../inventory/ProfilesEditor";
 import { useSession } from "../session/useSession";
 
-/** One database: its attributes, owners and, for administrators, what they can do with it. */
+/**
+ * One database: its attributes, owners, profiles and access policy; requesting access to
+ * it; and, for its owners and administrators, its open grants and what they can change.
+ */
 export function DatabasePage() {
   const { id = "" } = useParams();
   const database = useQuery({
@@ -60,9 +68,14 @@ export function DatabasePage() {
 }
 
 function DatabaseView({ database }: { database: DatabaseDetails }) {
-  const { isInventoryAdministrator } = useSession();
+  const { user, isInventoryAdministrator } = useSession();
   const retired = database.retiredAt !== null;
   const canChange = isInventoryAdministrator && !retired;
+  const mayManageAccess = isInventoryAdministrator || owns(user, database);
+  // A database without an owner cannot be requested: no one could approve it.
+  const requestable =
+    !retired &&
+    database.owners.users.length + database.owners.groups.length > 0;
 
   return (
     <Stack gap="md" maw={960}>
@@ -83,18 +96,21 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
             <KindBadge kind={database.environmentKind} />
           </Group>
         </Stack>
-        {canChange && (
-          <Group>
-            <Button
-              variant="default"
-              component={Link}
-              to={`/databases/${database.id}/edit`}
-            >
-              Edit
-            </Button>
-            <RetireButton database={database} />
-          </Group>
-        )}
+        <Group>
+          {requestable && <RequestAccessButton database={database} />}
+          {canChange && (
+            <>
+              <Button
+                variant="default"
+                component={Link}
+                to={`/databases/${database.id}/edit`}
+              >
+                Edit
+              </Button>
+              <RetireButton database={database} />
+            </>
+          )}
+        </Group>
       </Group>
 
       {database.retiredAt !== null && (
@@ -126,8 +142,36 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
 
       <ProfilesEditor database={database} editable={canChange} />
 
+      <DatabaseAccess database={database} mayManage={mayManageAccess} />
+
       {canChange && <ConnectionCheck databaseId={database.id} />}
     </Stack>
+  );
+}
+
+/** Whether the session names an owner of the database, as a user or through a group. */
+function owns(user: SessionUser | null, database: DatabaseDetails): boolean {
+  return (
+    user !== null &&
+    (database.owners.users.includes(user.subject) ||
+      database.owners.groups.some((group) => user.groups.includes(group)))
+  );
+}
+
+function RequestAccessButton({ database }: { database: DatabaseDetails }) {
+  const [opened, { open, close }] = useDisclosure(false);
+  return (
+    <>
+      <Button onClick={open}>Request access</Button>
+      <Modal
+        opened={opened}
+        onClose={close}
+        title={`Request access to ${database.name}`}
+        size="lg"
+      >
+        <RequestAccessForm database={database} onCancel={close} />
+      </Modal>
+    </>
   );
 }
 
@@ -220,19 +264,4 @@ function RetireButton({ database }: { database: DatabaseDetails }) {
       </Modal>
     </>
   );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text component="div">{children}</Text>
-    </div>
-  );
-}
-
-function formatInstant(instant: string): string {
-  return new Date(instant).toLocaleString();
 }

@@ -5,6 +5,8 @@ import { render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 
+import type { AccessRequest, DatabasePolicy, KindPolicy } from "../api/access";
+import type { Person } from "../api/identity";
 import type { DatabaseDetails, DatabaseSummary } from "../api/inventory";
 import type { SessionUser } from "../api/session";
 import { routes } from "../routes";
@@ -34,6 +36,22 @@ export const reader: SessionUser = {
   roles: [],
   groups: ["sales-dba"],
 };
+
+/** An owner of the sales database, by name: neither an administrator nor in its group. */
+export const owner: SessionUser = {
+  subject: "carol",
+  name: "Carol Owner",
+  roles: [],
+  groups: [],
+};
+
+/** The people directory: who signed in. */
+export const people: Person[] = [
+  { subject: "alice", name: "Alice Admin", email: "alice@example.com" },
+  { subject: "bob", name: "Bob Reader", email: "bob@example.com" },
+  { subject: "carol", name: "Carol Owner", email: "carol@example.com" },
+  { subject: "dave", name: "Dave Developer", email: "dave@example.com" },
+];
 
 export const sales: DatabaseDetails = {
   id: "0194f0c2-6b3a-7c1e-9a2f-3d4b5c6d7e8f",
@@ -69,6 +87,126 @@ export const hr: DatabaseSummary = {
   version: "732",
 };
 
+/** The policy that decides the sales database's requests: the production kind's default. */
+export const salesPolicy: DatabasePolicy = {
+  databaseId: sales.id,
+  environmentKind: "production",
+  source: "environment-kind",
+  approvals: 1,
+  maxDuration: "08:00:00",
+  autoApproval: null,
+  version: null,
+  modifiedBy: null,
+  modifiedAt: null,
+};
+
+/** The environment kinds' policies: production changed once, non-production the default. */
+export const kindPolicies: KindPolicy[] = [
+  {
+    kind: "production",
+    approvals: 1,
+    maxDuration: "08:00:00",
+    autoApproval: null,
+    isDefault: false,
+    version: "731",
+    modifiedBy: "alice",
+    modifiedAt: "2026-12-01T09:00:00Z",
+  },
+  {
+    kind: "non-production",
+    approvals: 1,
+    maxDuration: "7.00:00:00",
+    autoApproval: { upTo: "read", maxDuration: "1.00:00:00" },
+    isDefault: true,
+    version: null,
+    modifiedBy: null,
+    modifiedAt: null,
+  },
+];
+
+/** Bob's pending request for write access to the sales database. */
+export const pendingRequest: AccessRequest = {
+  id: "0194f0c2-aaaa-7c1e-9a2f-000000000001",
+  database: {
+    id: sales.id,
+    name: sales.name,
+    environmentKind: "production",
+  },
+  requester: "bob",
+  profile: "write",
+  duration: "04:00:00",
+  reason: "INC-4211: fix the failed invoices",
+  start: null,
+  submittedAt: "2026-12-09T08:00:00Z",
+  lapsesAt: "2026-12-10T08:00:00Z",
+  status: "pending",
+  policy: {
+    source: "environment-kind",
+    approvals: 1,
+    maxDuration: "08:00:00",
+    autoApproval: null,
+  },
+  approvalsReceived: 0,
+  grant: null,
+  actions: [],
+  history: [
+    {
+      kind: "submitted",
+      actor: "bob",
+      at: "2026-12-09T08:00:00Z",
+      comment: null,
+    },
+  ],
+  version: "901",
+};
+
+/** Bob's active grant of read access to the sales database, approved by Carol. */
+export const activeGrant: AccessRequest = {
+  ...pendingRequest,
+  id: "0194f0c2-aaaa-7c1e-9a2f-000000000002",
+  profile: "read",
+  duration: "08:00:00",
+  reason: "Monthly report",
+  status: "approved",
+  approvalsReceived: 1,
+  grant: {
+    state: "active",
+    start: "2026-12-09T09:00:00Z",
+    end: "2026-12-09T17:00:00Z",
+    closedAt: null,
+  },
+  history: [
+    {
+      kind: "submitted",
+      actor: "bob",
+      at: "2026-12-09T08:30:00Z",
+      comment: null,
+    },
+    {
+      kind: "approved",
+      actor: "carol",
+      at: "2026-12-09T09:00:00Z",
+      comment: "Fine for the report.",
+    },
+  ],
+  version: "902",
+};
+
+/** The answer the fake host gives a people directory call. */
+function directory(url: string): Person[] {
+  const query = new URL(url, "http://localhost").searchParams;
+  const subjects = query.getAll("subject");
+  const text = query.get("search")?.toLowerCase() ?? null;
+  return people.filter(
+    (person) =>
+      (subjects.length === 0 || subjects.includes(person.subject)) &&
+      (text === null ||
+        person.subject.startsWith(text) ||
+        (person.name ?? "").toLowerCase().includes(text) ||
+        (person.email ?? "").toLowerCase().includes(text)),
+  );
+}
+
 /**
  * Renders the app at <paramref name="path"/> against a fake host: <paramref name="handlers"/>
  * answer first, then the defaults (the session, the environments, the lists).
@@ -97,6 +235,30 @@ export function renderApp(
     }
     if (method === "GET" && url === `/api/inventory/databases/${sales.id}`) {
       return { status: 200, body: sales };
+    }
+    if (method === "GET" && url.startsWith("/api/identity/people?")) {
+      return { status: 200, body: directory(url) };
+    }
+    if (method === "GET" && url === "/api/access/approvals") {
+      return { status: 200, body: [] };
+    }
+    if (method === "GET" && url === "/api/access/requests") {
+      return { status: 200, body: [] };
+    }
+    if (method === "GET" && url === "/api/access/policies") {
+      return { status: 200, body: kindPolicies };
+    }
+    if (
+      method === "GET" &&
+      url === `/api/access/databases/${sales.id}/policy`
+    ) {
+      return { status: 200, body: salesPolicy };
+    }
+    if (
+      method === "GET" &&
+      url === `/api/access/databases/${sales.id}/grants`
+    ) {
+      return { status: 200, body: [] };
     }
     return undefined;
   };

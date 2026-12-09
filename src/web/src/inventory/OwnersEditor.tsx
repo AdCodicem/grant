@@ -10,7 +10,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { errorMessage, isStaleVersion } from "../api/client";
 import {
@@ -19,8 +19,14 @@ import {
   type DatabaseDetails,
 } from "../api/inventory";
 import { StaleVersionAlert } from "../components/StaleVersionAlert";
+import { PeopleInput } from "../people/PeopleInput";
+import { PersonName } from "../people/PersonName";
+import { usePeople } from "../people/usePeople";
 
-/** A database's owners; administrators replace them while the database is governed. */
+/**
+ * A database's owners, users by name next to their subject; administrators replace them
+ * while the database is governed, finding users in the people directory.
+ */
 export function OwnersEditor({
   database,
   editable,
@@ -59,6 +65,7 @@ export function OwnersEditor({
       save.reset();
     },
   });
+  const people = usePeople(database.owners.users);
   const none =
     database.owners.users.length + database.owners.groups.length === 0;
 
@@ -97,7 +104,17 @@ export function OwnersEditor({
               <Text span c="dimmed">
                 Users:{" "}
               </Text>
-              {database.owners.users.join(", ") || "none"}
+              {database.owners.users.length === 0
+                ? "none"
+                : database.owners.users.map((subject, index) => (
+                    <Fragment key={subject}>
+                      {index > 0 && ", "}
+                      <PersonName
+                        subject={subject}
+                        person={people.get(subject)}
+                      />
+                    </Fragment>
+                  ))}
             </Text>
             <Text>
               <Text span c="dimmed">
@@ -109,9 +126,9 @@ export function OwnersEditor({
         )}
         {editing && (
           <>
-            <TagsInput
+            <PeopleInput
               label="Owner users"
-              description="OpenID Connect subjects (sub)."
+              description="Search by name or email, or type an OpenID Connect subject (sub) and press Enter."
               value={users}
               onChange={setUsers}
             />

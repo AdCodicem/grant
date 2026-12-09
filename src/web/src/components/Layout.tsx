@@ -1,6 +1,7 @@
 import {
   Alert,
   AppShell,
+  Badge,
   Button,
   Center,
   Group,
@@ -9,8 +10,10 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { NavLink, Outlet, useLocation } from "react-router";
 
+import { accessKeys, listApprovals } from "../api/access";
 import { errorMessage } from "../api/client";
 import { signInUrl, signOut } from "../api/session";
 import { leaveTo } from "../browser";
@@ -66,12 +69,7 @@ export function Layout() {
             <Title order={3} component="span">
               Grant
             </Title>
-            <nav aria-label="Main">
-              <Group gap="md">
-                <NavLink to="/databases">Databases</NavLink>
-                <NavLink to="/environments">Environments</NavLink>
-              </Group>
-            </nav>
+            <MainNav isInventoryAdministrator={isInventoryAdministrator} />
           </Group>
           <Group gap="sm">
             <Text size="sm">
@@ -92,5 +90,49 @@ export function Layout() {
         <Outlet />
       </AppShell.Main>
     </AppShell>
+  );
+}
+
+/** How often the navigation counts the requests waiting for the user's decision. */
+const approvalsRefreshInterval = 60_000;
+
+function MainNav({
+  isInventoryAdministrator,
+}: {
+  isInventoryAdministrator: boolean;
+}) {
+  const approvals = useQuery({
+    queryKey: accessKeys.approvals,
+    queryFn: listApprovals,
+    refetchInterval: approvalsRefreshInterval,
+  });
+  const waiting = approvals.data?.length ?? 0;
+
+  return (
+    <nav aria-label="Main">
+      <Group gap="md">
+        <NavLink to="/databases">Databases</NavLink>
+        <NavLink to="/environments">Environments</NavLink>
+        <NavLink to="/access">My access</NavLink>
+        <NavLink
+          to="/approvals"
+          style={{ display: "inline-flex", alignItems: "center" }}
+        >
+          Approvals
+          {waiting > 0 && (
+            <Badge
+              ml={6}
+              size="sm"
+              circle
+              color="red"
+              aria-label={`${String(waiting)} waiting`}
+            >
+              {waiting}
+            </Badge>
+          )}
+        </NavLink>
+        {isInventoryAdministrator && <NavLink to="/policies">Policies</NavLink>}
+      </Group>
+    </nav>
   );
 }

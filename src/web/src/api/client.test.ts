@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { api, ApiError, errorMessage, isStaleVersion } from "./client";
+import { findPeople, searchPeople } from "./identity";
 import { getSessionUser, signOut } from "./session";
 
 function answer(
@@ -98,6 +99,41 @@ describe("api client", () => {
   it("describes errors that are not the host's", () => {
     expect(errorMessage(new Error("Offline"))).toBe("Offline");
     expect(errorMessage("nope")).toBe("Something went wrong.");
+  });
+});
+
+describe("versioned removals", () => {
+  it("deletes with the anti-forgery header, and the version only when there is one", async () => {
+    answer(200, "{}");
+
+    await api.delete("/api/x", "812");
+    await api.delete("/api/x", null);
+
+    const calls = vi.mocked(fetch).mock.calls;
+    const [, versioned] = calls[0] ?? [];
+    const [, unversioned] = calls[1] ?? [];
+    expect(versioned?.method).toBe("DELETE");
+    expect(versioned?.headers).toMatchObject({
+      "If-Match": '"812"',
+      "X-CSRF": "1",
+    });
+    expect(unversioned?.headers).not.toHaveProperty("If-Match");
+    expect(unversioned?.headers).toMatchObject({ "X-CSRF": "1" });
+  });
+});
+
+describe("people directory", () => {
+  it("searches by text, and resolves repeated subjects", async () => {
+    answer(200, "[]");
+
+    await searchPeople("  Dave D ");
+    await findPeople(["carol", "dave"]);
+
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => url as string);
+    expect(urls).toEqual([
+      "/api/identity/people?search=Dave+D",
+      "/api/identity/people?subject=carol&subject=dave",
+    ]);
   });
 });
 

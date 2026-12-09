@@ -242,16 +242,19 @@ describe("DatabasePage", () => {
     expect(
       await screen.findByText("Someone else changed this database"),
     ).toBeInTheDocument();
-    expect(screen.getByText("dave")).toBeInTheDocument();
-    expect(screen.getByText("carol")).toBeInTheDocument();
+    // The owner pills name the people the directory knows.
+    expect(
+      await screen.findByText("Dave Developer (dave)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Carol Owner (carol)")).toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Reload the latest owners" }),
     );
 
     expect(await screen.findByText("erin")).toBeInTheDocument();
-    expect(screen.queryByText("dave")).not.toBeInTheDocument();
-    expect(screen.queryByText("carol")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dave Developer (dave)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Carol Owner (carol)")).not.toBeInTheDocument();
     await userEvent.type(
       screen.getByRole("combobox", { name: "Owner users" }),
       "dave{enter}",
@@ -266,6 +269,56 @@ describe("DatabasePage", () => {
     });
     const puts = requests.filter((request) => request.url.endsWith("/owners"));
     expect(puts[1]?.body).toEqual({ users: ["erin", "dave"], groups: [] });
+  });
+
+  it("names the owners next to their subjects", async () => {
+    renderApp(path, reader);
+
+    expect(await screen.findByText("Carol Owner")).toBeInTheDocument();
+    expect(screen.getByText("carol")).toBeInTheDocument();
+  });
+
+  it("adds an owner by name from the people directory", async () => {
+    const { requests } = renderApp(path, administrator, [
+      ({ method, url }) =>
+        method === "PUT" && url.endsWith("/owners")
+          ? {
+              status: 200,
+              body: { users: ["carol", "dave"], groups: ["sales-dba"] },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change owners" }),
+    );
+    expect(await screen.findByText("Carol Owner (carol)")).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Owner users" }),
+      "Dave",
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /Dave Developer/ }),
+    );
+    expect(
+      await screen.findByText("Dave Developer (dave)"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save owners" }));
+
+    await waitFor(() => {
+      const put = requests.find(
+        (request) =>
+          request.method === "PUT" && request.url.endsWith("/owners"),
+      );
+      expect(put?.body).toEqual({
+        users: ["carol", "dave"],
+        groups: ["sales-dba"],
+      });
+    });
+    const search = requests.find((request) =>
+      request.url.startsWith("/api/identity/people?search="),
+    );
+    expect(search?.url).toBe("/api/identity/people?search=Dave");
   });
 
   it("shows the profiles the database offers", async () => {

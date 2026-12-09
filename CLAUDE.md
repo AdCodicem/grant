@@ -23,6 +23,7 @@ dotnet format whitespace --folder --verify-no-changes
 dotnet build --configuration Release
 dotnet test --configuration Release        # integration tests need Docker; they skip without it locally
 dotnet tool restore && dotnet ef migrations has-pending-model-changes --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
+dotnet ef migrations has-pending-model-changes --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
 
 # React front end (CI: react-*), from src/web
 pnpm install --frozen-lockfile

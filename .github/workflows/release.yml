@@ -127,6 +127,10 @@ jobs:
             --target-runtime linux-x64 -p:Version="$VERSION" \
             --output dist/migrations/grant-inventory-migrations-linux-x64 \
             --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
+          dotnet ef migrations bundle --configuration Release --self-contained \
+            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --output dist/migrations/grant-access-migrations-linux-x64 \
+            --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
 
       - name: Digests
         run: |

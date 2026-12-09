@@ -1,0 +1,35 @@
+using AdCodicem.ValueObjects.EntityFrameworkCore;
+using Grant.Access.Domain;
+using Grant.Inventory.Contracts;
+using Grant.SharedKernel.Auditing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Grant.Access.Persistence;
+
+/// <summary>The Access module's data, in the <c>access</c> schema.</summary>
+public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) : DbContext(options)
+{
+    /// <summary>The schema the Access module owns; no other module reads or writes it.</summary>
+    public const string Schema = "access";
+
+    /// <summary>The environment kinds' policies that replaced their defaults.</summary>
+    public DbSet<KindPolicy> KindPolicies => Set<KindPolicy>();
+
+    /// <summary>The databases' own policies.</summary>
+    public DbSet<DatabasePolicy> DatabasePolicies => Set<DatabasePolicy>();
+
+    /// <inheritdoc />
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.ConfigureValueObjects(typeof(AccessDbContext).Assembly);
+        configurationBuilder.ConfigureValueObjects(typeof(DatabaseId).Assembly);
+        configurationBuilder.ConfigureValueObjects(typeof(UserId).Assembly);
+    }
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AccessDbContext).Assembly);
+    }
+}

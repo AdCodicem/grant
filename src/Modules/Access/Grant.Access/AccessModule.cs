@@ -111,9 +111,13 @@ public static class AccessModule
         services.AddScoped<NotificationExpander>();
         services.AddScoped<WebhookSender>();
         services.AddScoped<SmtpEmailSender>();
-        // The endpoint is the operator's: a redirect elsewhere is not followed.
-        services.AddHttpClient(WebhookSender.ClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        // The endpoint is the operator's: a redirect elsewhere is not followed. Its URL can be the
+        // receiver's only credential (a chat workflow checks no signature), so the client logs nothing:
+        // the factory's loggers would write it at every delivery. The service defaults' resilience
+        // handler gives an attempt 10 seconds and does not retry a POST; the client says the same.
+        services.AddHttpClient(WebhookSender.ClientName, client => client.Timeout = WebhookSender.Timeout)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
         services.AddHostedService<NotificationDispatcher>();
     }
 

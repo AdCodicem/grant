@@ -26,6 +26,9 @@ public sealed class WebhookSender(IHttpClientFactory clients, IOptions<Notificat
     /// <summary>The name of the HTTP client the module registers for webhooks.</summary>
     public const string ClientName = "Grant.Access.Webhooks";
 
+    /// <summary>How long an attempt waits for the endpoint's answer, the attempt timeout of the service defaults' resilience handler.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
     /// <summary>The message identifier of <paramref name="notificationId"/>'s webhook message, the same on every attempt.</summary>
     public static string MessageIdOf(Guid notificationId) => $"msg_{notificationId:N}";
 

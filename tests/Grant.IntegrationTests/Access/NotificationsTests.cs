@@ -97,6 +97,18 @@ public sealed class NotificationsTests(GrantApiFactory api) : IClassFixture<Gran
     }
 
     [Fact]
+    public async Task DispatchNotifications_should_never_log_the_webhook_url_when_it_posts_a_message()
+    {
+        using var bob = As(Requester);
+        await SubmitOkAsync(bob, _production);
+
+        await api.DispatchAsync();
+
+        api.Webhooks.Accepted.Should().ContainSingle();
+        CapturedLogs.Shared.Events.Should().NotContain(logEvent => logEvent.Contains(GrantApiFactory.WebhookUrl, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task DispatchNotifications_should_email_the_requester_alone_when_the_policy_approves_at_once()
     {
         using var bob = As(Requester);

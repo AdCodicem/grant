@@ -219,7 +219,7 @@ A webhook message is a `POST` of `application/json` with three headers, as
 `webhook-signature` (`v1,` then the base64 HMAC-SHA256 of
 `<webhook-id>.<webhook-timestamp>.<body>`, keyed with the bytes of the secret
 after `whsec_`). Any 2xx answer accepts it; anything else, or no answer within
-30 seconds, is retried after 30 seconds, then four times longer each time up to
+10 seconds, is retried after 30 seconds, then four times longer each time up to
 4 hours, and given up after `Notifications:MaxAttempts` attempts. Redirects are
 not followed. The body:
 

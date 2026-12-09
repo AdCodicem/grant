@@ -37,7 +37,7 @@ an account that may change the schema, then start the image with:
 | `Notifications__Email__Username`, `__Password` | The account Grant signs in with, if the server asks for one; the password from your platform's secret store |
 | `Notifications__Email__From` | The address the emails come from; required with `__Host` |
 | `Notifications__Email__FromName` | The name they come from; default `Grant` |
-| `Notifications__Webhook__Url` | Your webhook endpoint, an `https` address; webhooks are off without it |
+| `Notifications__Webhook__Url` | Your webhook endpoint, an `https` address; webhooks are off without it. A receiver that checks no signature, such as a chat workflow, trusts whoever knows its address: set it from your platform's secret store too. Grant never logs it |
 | `Notifications__Webhook__Secret` | The signing secret, `whsec_` then 24 to 64 random bytes in base64 (`echo "whsec_$(openssl rand -base64 32)"`), from your platform's secret store; required with `__Url` |
 | `Notifications__DispatchEnabled` | `false` to stop this replica from sending notifications; default `true`. Several replicas may send together |
 | `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |

@@ -29,8 +29,9 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Auditor (`grant-auditor` role) | Read and export every audit record, check the trail's integrity; change nothing | `/api/audit` |
 | Database owner (a user or group a database names) | Give the database its own approval policy, or remove it | `/api/access/databases/{id}/policy`, `X-CSRF` header on writes |
 | Approver (an owner of the database, by name or group) | Approve or refuse another user's request; revoke a grant | `/api/access/requests`, `/api/access/approvals`, `X-CSRF` header on writes |
-| Operator | Deploy the image, run the migrations bundles, configure the provider, the SMTP server, the webhook endpoint and their secrets | The container platform |
+| Operator | Deploy the image, run the migrations bundles, configure the provider, the SMTP server, the webhook endpoint, the audit streams and their secrets | The container platform |
 | Webhook receiver (the operator's automation: a Slack or Teams workflow, a script) | Receive every request, grant and policy event, signed | Its HTTPS endpoint, which Grant calls |
+| SIEM (the operator's security monitoring) | Receive every audit record, in order, at least once: signed webhooks, or Syslog messages carrying OCSF events | Its HTTPS endpoint or its Syslog collector, which Grant calls |
 | Maintainer | Merge, release, manage settings and Apps | GitHub ([GOVERNANCE.md](GOVERNANCE.md)) |
 
 ## External interfaces
@@ -44,6 +45,8 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Modules to governed databases (planned): Credentials' accounts (M04), Audit's collection of the engines' audit (M05), Console's statements (M08) | Outbound | The same drivers and privileged account, which creates least-privilege accounts per grant; the engines' audit may also come from a cloud log service (M05) |
 | Notifications by email | Outbound, from the background dispatcher | SMTP to the organization's server (`Notifications:Email:*`), STARTTLS required unless the operator sets `Tls` or, for a local relay, `None`; certificate validated; optional account whose password comes from the platform's secret store; one plain-text email per recipient, addressed from the people directory |
 | Notifications by webhook | Outbound, from the background dispatcher | HTTPS POST to the one endpoint the operator configures (`Notifications:Webhook:Url`), signed per Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`: HMAC-SHA256 with the operator's `whsec_` secret); redirects not followed; 10-second timeout; URL and requests never logged; retried with backoff, the same `webhook-id` on every attempt |
+| Audit stream by webhook | Outbound, from the background stream service | HTTPS POST of each audit record to the one endpoint the operator configures (`Audit:Streams:Webhook:Url`), signed per Standard Webhooks with the operator's `whsec_` secret, as the notifications are; `webhook-id` the record's event identifier; body the record's canonical form and hash; redirects not followed; 10-second timeout; URL never logged; retried with growing waits, never given up; the cursor in `audit.stream_cursors` moves past a record once the endpoint answers `2xx` |
+| Audit stream by Syslog | Outbound, from the background stream service | TCP to the one collector the operator configures (`Audit:Streams:Syslog:*`), TLS (RFC 5425) unless the operator sets `Tcp`; the collector's certificate validated against its host name, by the system's or the operator's authorities; optional client certificate from the platform's secret store; RFC 5424 messages framed by octet counting, each carrying an audit record as an OCSF 1.10 event; 10-second timeouts; retried with growing waits, never given up |
 | Telemetry | Outbound | OTLP to the platform's collector (`OTEL_EXPORTER_OTLP_ENDPOINT`) |
 | Health probes | Inbound | `/alive` (liveness), `/health` (readiness), status text only |
 

@@ -56,7 +56,7 @@ public static class AccessModule
                 provider.GetRequiredService<AuditInterceptor>(),
                 new NotificationInterceptor(provider.GetRequiredService<ICurrentActor>(), provider.GetRequiredService<TimeProvider>()),
                 provider.GetRequiredService<OutboxInterceptor>()));
-        services.AddIntegrationEvents();
+        services.AddIntegrationEvents(typeof(Contracts.AccessRequestEvent).Assembly);
         services.AddScoped<IModuleDatabase>(provider =>
             new ModuleDatabase<AccessDbContext>(provider.GetRequiredService<AccessDbContext>(), AccessDbContext.Schema));
         return services;

@@ -313,6 +313,39 @@ otherwise the first sequence number that breaks, a record altered or the gap a
 removed one left. The database refuses every update, truncate and delete of the
 records, but the purge's.
 
+### Recorded actions
+
+Each action has a stable name, `<module>.<resource>.<verb>`, its category and
+its targets. Grant's own actions (an approval by the policy, a lapse, an
+expiry) have `system` as their actor.
+
+#### Access
+
+Every request and grant action is in the `change` category, concerns the
+request (`request`, its identifier) and its database (`database`), and holds
+in its details the request as it stands after the action: `requestId`,
+`databaseId`, `requester`, `profile`, `duration`, `requestedStart`,
+`grantStart`, `grantEnd`, `approvalsRequired`, `approvalsReceived`, the
+`policy` applied at submission (`approvals`, `maxDuration`, `autoApproval`) and
+its `policySource` (`database` or `environment-kind`).
+
+| Action | Category | Targets | Actor | Reason | Details besides the above |
+| --- | --- | --- | --- | --- | --- |
+| `access.kind-policy.changed` | `change` | `environment-kind` | The administrator | | `kind`, `policy` (the new one) |
+| `access.database-policy.changed` | `change` | `database` | The owner or administrator | | `databaseId`, `policy` (the new one), `replaced` (whether it replaced the database's own) |
+| `access.database-policy.removed` | `change` | `database` | The owner or administrator | | `databaseId`, `policy` (the one removed) |
+| `access.request.submitted` | `change` | `request`, `database` | The requester | The request's reason | |
+| `access.request.approved` | `change` | `request`, `database` | The owner, or `system` for the policy | The owner's comment | `byPolicy`, `granted` (whether it made the request a grant) |
+| `access.request.refused` | `change` | `request`, `database` | The owner | The owner's comment | |
+| `access.request.cancelled` | `change` | `request`, `database` | The requester | | |
+| `access.request.lapsed` | `change` | `request`, `database` | `system` | | |
+| `access.grant.expired` | `change` | `request`, `database` | `system` | | |
+| `access.grant.relinquished` | `change` | `request`, `database` | The requester | | |
+| `access.grant.revoked` | `change` | `request`, `database` | The owner or administrator | The revocation's reason | |
+
+A grant's start is not an action of its own: a scheduled grant starts at
+`grantStart`, recorded with its approval, and reads active from then on.
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |

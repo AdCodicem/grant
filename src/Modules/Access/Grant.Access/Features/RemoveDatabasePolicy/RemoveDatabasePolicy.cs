@@ -30,7 +30,7 @@ public sealed record NoOwnPolicy;
 public union RemoveDatabasePolicyOutcome(DatabasePolicyRemoved, DatabaseNotFound, NotAnOwner, DatabaseRetired, NoOwnPolicy, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="RemoveDatabasePolicy"/>.</summary>
-public sealed class RemoveDatabasePolicyHandler(AccessDbContext db, ISender sender) : ICommandHandler<RemoveDatabasePolicy, RemoveDatabasePolicyOutcome>
+public sealed class RemoveDatabasePolicyHandler(AccessDbContext db, ISender sender, TimeProvider clock) : ICommandHandler<RemoveDatabasePolicy, RemoveDatabasePolicyOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<RemoveDatabasePolicyOutcome> Handle(RemoveDatabasePolicy command, CancellationToken cancellationToken)
@@ -66,6 +66,7 @@ public sealed class RemoveDatabasePolicyHandler(AccessDbContext db, ISender send
             return new VersionStale();
         }
 
+        own.Remove(command.Caller.Id, clock.GetUtcNow());
         db.DatabasePolicies.Remove(own);
         return await db.TrySaveAsync(cancellationToken)
             ? new DatabasePolicyRemoved(await db.DescribeAsync(database, cancellationToken))

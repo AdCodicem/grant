@@ -2,6 +2,7 @@ using Grant.Access.Domain;
 using Grant.Access.Features.Policies;
 using Grant.Access.Persistence;
 using Grant.Inventory.Contracts;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Concurrency;
 using Grant.SharedKernel.Serialization;
 using Mediator;
@@ -29,7 +30,7 @@ public sealed record KindPolicyChanged(KindPolicyResponse Policy);
 public union ChangeKindPolicyOutcome(KindPolicyChanged, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="ChangeKindPolicy"/>.</summary>
-public sealed class ChangeKindPolicyHandler(AccessDbContext db) : ICommandHandler<ChangeKindPolicy, ChangeKindPolicyOutcome>
+public sealed class ChangeKindPolicyHandler(AccessDbContext db, ICurrentActor actor, TimeProvider clock) : ICommandHandler<ChangeKindPolicy, ChangeKindPolicyOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<ChangeKindPolicyOutcome> Handle(ChangeKindPolicy command, CancellationToken cancellationToken)
@@ -46,7 +47,7 @@ public sealed class ChangeKindPolicyHandler(AccessDbContext db) : ICommandHandle
                 return new VersionStale();
             }
 
-            stored.Change(command.Policy);
+            stored.Change(command.Policy, actor.Id, clock.GetUtcNow());
             return await db.TrySaveAsync(cancellationToken) ? new KindPolicyChanged(KindPolicyResponse.Stored(stored, db.VersionOf(stored))) : new VersionStale();
         }
 
@@ -56,7 +57,7 @@ public sealed class ChangeKindPolicyHandler(AccessDbContext db) : ICommandHandle
             return new VersionStale();
         }
 
-        var created = KindPolicy.Define(command.Kind, command.Policy);
+        var created = KindPolicy.Define(command.Kind, command.Policy, actor.Id, clock.GetUtcNow());
         db.KindPolicies.Add(created);
         try
         {

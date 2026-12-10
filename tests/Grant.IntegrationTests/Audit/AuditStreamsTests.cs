@@ -220,6 +220,17 @@ public sealed partial class AuditStreamsTests(GrantApiFactory api) : IClassFixtu
     [Fact]
     public async Task PurgeRecords_should_keep_every_record_a_stream_has_not_sent_yet()
     {
+        // The host started before its schema existed: its level recorder retries on the fake
+        // clock. Let it record now, so no clock advance below wakes it among the old records.
+        api.Clock.Advance(TimeSpan.FromSeconds(11));
+        using (var settle = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+        {
+            while (!settle.IsCancellationRequested && !(await RecordsAsync()).Any(record => record.Action == "audit.level.set"))
+            {
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+        }
+
         await AppendAsync(3);
         api.Clock.Advance(TimeSpan.FromDays(400));
         var old = await RecordsAsync();

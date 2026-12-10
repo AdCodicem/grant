@@ -112,7 +112,8 @@ internal sealed partial class SessionCookieEvents(
     }
 
     // The provider's claims, as far as they are valid: a malformed name, email or group is left
-    // out rather than refusing the sign-in; the subject is required.
+    // out rather than refusing the sign-in; the subject is required. They are ordered by the ID
+    // token's iat, which OpenID Connect requires; without one, by when the host handled them.
     private async Task RecordPersonAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var subject = UserId.Create(principal.FindFirst(BffClaims.Subject)?.Value
@@ -129,8 +130,17 @@ internal sealed partial class SessionCookieEvents(
                 .Select(claim => GroupName.TryCreate(claim.Value, out var group) ? group : (GroupName?)null)
                 .OfType<GroupName>(),
         ];
-        await sender.Send(new RecordPerson(subject, name, email, groups), cancellationToken);
+        var issuedAt = ReadIssuedAt(principal) ?? timeProvider.GetUtcNow();
+        await sender.Send(new RecordPerson(subject, name, email, groups, issuedAt), cancellationToken);
     }
+
+    // NumericDate (RFC 7519): seconds since the epoch, in the range DateTimeOffset holds.
+    private static DateTimeOffset? ReadIssuedAt(ClaimsPrincipal principal)
+        => principal.FindFirst(BffClaims.IssuedAt)?.Value is { } value
+            && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+                : null;
 
     private static string Format(DateTimeOffset instant) => instant.ToString("o", CultureInfo.InvariantCulture);
 

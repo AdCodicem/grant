@@ -21,6 +21,8 @@ an account that may change the schema, then start the image with:
 | `Authentication__Oidc__AdditionalScopes__0`, `__1`, ... | Scopes requested in addition to `openid`, `profile` and `email`: `offline_access` for Entra ID, or whatever your provider needs to issue a refresh token |
 | `Authentication__Session__RefreshInterval` | How often a session is refreshed at the provider, its roles and groups replaced (default `00:05:00`): a role or group removed there stops counting within this interval |
 | `Authentication__Session__Lifetime` | The longest a session lasts from its sign-in, however active (default `12:00:00`) |
+| `ForwardedHeaders__KnownProxies__0`, `__1`, ... | The addresses of the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` Grant trusts, one per entry, such as `10.0.0.10` or `fd00::10`. None by default: the headers are ignored, whoever sends them. Grant does not start with a value that is not an IP address |
+| `ForwardedHeaders__KnownNetworks__0`, `__1`, ... | The networks of those proxies, in CIDR notation, such as `10.0.0.0/8`, with no host bits set (`10.0.0.1/8` is refused at startup). None by default |
 | `DataProtection__Certificate__Path` | The RSA certificate, with its private key, that encrypts the session keys Grant keeps in its database: a PFX file, or a PEM certificate with `__KeyPath`. Required outside `Development`: Grant does not start without it |
 | `DataProtection__Certificate__KeyPath` | The certificate's PEM private key, when `__Path` is a PEM certificate |
 | `DataProtection__Certificate__Password` | The PFX's password, or the PEM key's when it is encrypted |
@@ -67,6 +69,19 @@ an account that may change the schema, then start the image with:
 | `Outbox__StuckAfter` | How long an event may wait before the readiness check (`/health`) reports `Degraded`, from `00:00:10` to `1.00:00:00`; default `00:05:00`. An event is never given up: one that keeps failing holds the events behind it until it passes |
 | `Outbox__Retention` | How long a relayed event is kept, from `01:00:00` to `365.00:00:00`; default `7.00:00:00` |
 
+The image listens on plain HTTP (port 8080): put it behind a reverse proxy or
+ingress that terminates TLS, and name that proxy in `ForwardedHeaders__KnownProxies`
+or `ForwardedHeaders__KnownNetworks`. Grant then takes the client's address and
+scheme from the `X-Forwarded-For` and `X-Forwarded-Proto` headers of a call that
+comes from it, so the audit trail records the client's address rather than the
+proxy's, the sign-in redirects to `https`, and the session cookie is marked
+`Secure`. It walks back through every trusted proxy of a chain and stops at the
+first address that is not one: name only the proxies that overwrite or append
+to `X-Forwarded-For`, and keep the range narrow, since any host in it can write
+the address that ends up in the evidence. Leave
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset: Grant ignores the trust it would
+grant to every sender, and these settings decide.
+
 Set the `ConnectionSecrets__*` values from your platform's secret store, never
 in a file. Grant reads them when an administrator checks a connection, and keeps
 no copy. It sends a credential only to a server its secret names, always over
@@ -87,7 +102,10 @@ Stream the audit trail to your SIEM, with a webhook, a Syslog collector or
 both: a copy kept outside Grant is the evidence that survives someone who could
 rewrite Grant's database. Each stream sends every record in order and is never
 given up: one that fails retries, and holds back the retention purge, until its
-receiver takes the record. Check a webhook's signature as a notification's;
+receiver takes the record. The webhook stream is at least once; Syslog has no
+acknowledgment, so records written to a collector that then fails can be
+missing from its copy, a gap the SIEM sees in `metadata.sequence`: prefer the
+webhook where every record must arrive. Check a webhook's signature as a notification's;
 over Syslog, each message carries an OCSF event whose `raw_data` holds the
 record and its hash
 ([Streaming to a SIEM](../reference/index.md#streaming-to-a-siem)).

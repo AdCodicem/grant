@@ -88,6 +88,19 @@ public sealed class AuditTrailTests(GrantApiFactory api) : IClassFixture<GrantAp
     }
 
     [Fact]
+    public async Task The_database_should_refuse_an_update_of_a_record_even_with_the_purges_flag_raised()
+    {
+        await AppendAsync(Entry("inventory.databases.read"));
+
+        // Any session may raise a custom setting: the purge's flag never opens a record to an update.
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            "BEGIN; SELECT set_config('grant.audit_purge', 'on', true); UPDATE audit.records SET \"Reason\" = 'rewritten'; COMMIT;"));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
+        Assert.Null(Assert.Single(await RecordsAsync()).Reason);
+    }
+
+    [Fact]
     public async Task VerifyIntegrity_should_report_the_altered_record_when_one_was_changed_behind_the_triggers_back()
     {
         for (var index = 0; index < 4; index++)

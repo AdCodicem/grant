@@ -40,6 +40,12 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
     /// <summary>The operator's webhook endpoint, as the host is configured with it.</summary>
     public const string WebhookUrl = "https://hooks.example.test/grant";
 
+    /// <summary>The reverse proxy the host trusts, by its address.</summary>
+    public const string TrustedProxy = "192.0.2.10";
+
+    /// <summary>The network of reverse proxies the host trusts.</summary>
+    public const string TrustedNetwork = "198.51.100.0/24";
+
     private const string TestOrCookieScheme = "TestOrCookie";
 
     private PostgreSqlContainer? _postgres;
@@ -172,10 +178,15 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Notifications:Email:From", "grant@example.test");
         builder.UseSetting("Notifications:Webhook:Url", WebhookUrl);
         builder.UseSetting("Notifications:Webhook:Secret", Webhooks.Secret);
+        builder.UseSetting("ForwardedHeaders:KnownProxies:0", TrustedProxy);
+        builder.UseSetting("ForwardedHeaders:KnownNetworks:0", TrustedNetwork);
 
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // The test server has no connection: a call names the address it comes from, ahead of
+            // any other startup filter (ASPNETCORE_FORWARDEDHEADERS_ENABLED adds one).
+            services.Insert(0, ServiceDescriptor.Singleton<IStartupFilter, RemoteAddressStartupFilter>());
             // The test events of Grant.IntegrationTests.Messaging, for the audit trail's tests.
             services.AddIntegrationEvents(typeof(Messaging.ThingRenamed).Assembly);
             services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(Webhooks.CreateHandler);

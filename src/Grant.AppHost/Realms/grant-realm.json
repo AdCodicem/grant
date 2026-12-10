@@ -11,6 +11,10 @@
       {
         "name": "grant-inventory-admin",
         "description": "Registers and changes databases in the inventory."
+      },
+      {
+        "name": "grant-auditor",
+        "description": "Reads and exports the audit trail; changes nothing."
       }
     ]
   },

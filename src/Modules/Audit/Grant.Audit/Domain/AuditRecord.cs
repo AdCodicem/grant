@@ -22,6 +22,9 @@ public sealed class AuditRecord
     /// </summary>
     public const int ReasonMaxLength = 2000;
 
+    /// <summary>The longest action name, <c>&lt;module&gt;.&lt;resource&gt;.&lt;verb&gt;</c>.</summary>
+    public const int ActionMaxLength = 100;
+
     private static readonly JsonSerializerOptions EnumOptions = new() { Converters = { WireNames.Converter() } };
 
     /// <summary>For EF Core.</summary>

@@ -145,8 +145,9 @@ until an owner or an administrator gives it its own; removing that makes it
 follow its kind again. A request is judged by the policy in force when it is
 submitted. `GET /api/access/databases/{id}/policy` says which applies:
 `"source": "environment-kind"` or `"database"`. Reclassifying an environment,
-or moving a database to another environment, changes the policy in force for
-the databases that follow their kind's, and notifies no one yet (#94).
+or moving a database to an environment of another kind, changes the policy in
+force for the databases that follow their kind's, and is announced as a policy
+change (`policy.changed`, below).
 
 A stored policy carries a `version`, also sent as the `ETag` header. A change
 or removal of a stored policy sends it back in `If-Match`: without it the answer
@@ -216,7 +217,7 @@ when one is configured.
 | `grant.expired` | A grant reached its end | The requester |
 | `grant.relinquished` | The requester gave a grant up | No one |
 | `grant.revoked` | An owner or an administrator revoked a grant | The requester |
-| `policy.changed` | A kind's policy changed, or a database's own was given, changed or removed | The owners of the databases it applies to, and the people with an open request on them |
+| `policy.changed` | A kind's policy changed, or a database's own was given, changed or removed; or the inventory changed the policy in force: an environment reclassified, or a database moved to an environment of another kind, for the databases without a policy of their own | The owners of the databases it applies to, and the people with an open request on them |
 
 No one is emailed about what they did themselves. A group's members are the
 people whose last sign-in or session refresh, in the past 30 days, carried it.
@@ -259,10 +260,26 @@ not followed. The body:
 `comment` holds a decision's comment or a revocation's reason; `grant` is
 `null` until approved; a `name` is `null` when Grant does not know it, and
 `url` without `Notifications:BaseUrl`. A `policy.changed` message's `data` is
-`{ "scope", "environmentKind", "database", "policy", "actor", "url" }`: `scope`
-is `environment-kind` or `database`, `database` is `null` for a kind's policy,
-and `policy` is the policy set, or `null` when a database's own was removed and
-it follows its kind's again.
+`{ "cause", "scope", "environmentKind", "environment", "database", "policy", "actor", "url" }`:
+
+- `cause` is `policy` when a policy itself changed, `environment-reclassified`
+  when an environment changed kind, or `database-moved` when a database without
+  a policy of its own moved to an environment of another kind;
+- `scope` is `environment-kind` when the databases concerned follow their
+  kind's policy (a kind's policy, a reclassification, a move), or `database`
+  for a database's own;
+- `environmentKind` is the kind whose policy changed or is now followed;
+- `environment` is `null` when a policy changed, else
+  `{ "name", "previousName", "previousKind" }`: the environment reclassified,
+  or the one the database moved to, the one it left (`null` for a
+  reclassification), and the kind before;
+- `database` is `null` for a kind's policy and a reclassification;
+- `policy` is the policy set or now followed, or `null` when a database's own
+  was removed and it follows its kind's again.
+
+Access hears of a reclassification or a move from the inventory's events,
+delivered at least once: it announces each once, and reads which databases
+follow their kind's policy when it hears of it, within seconds.
 
 ## People
 
@@ -399,6 +416,17 @@ its `policySource` (`database` or `environment-kind`).
 A grant's start is not an action of its own: a scheduled grant starts at
 `grantStart`, recorded with its approval, and reads active from then on.
 
+#### Identity
+
+Recorded at each sign-in and session refresh, with the person as actor and
+`person` (their subject) as target. A change of name or email only is not
+recorded; claims issued before those kept change nothing.
+
+| Action | Category | Details |
+| --- | --- | --- |
+| `identity.person.recorded` | `change` | `subject`, `name`, `email`, `groups` |
+| `identity.person.groups-changed` | `change` | `subject`, `previousGroups`, `groups` |
+
 #### Security
 
 These actions carry the reason in the record's `reason`.
@@ -419,6 +447,76 @@ These actions carry the reason in the record's `reason`.
 | `audit.level.set` | `change` | `grant` | `level`, when the host starts and whenever it changes |
 | `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status` |
 
+### Streaming to a SIEM
+
+Two streams copy every record to a SIEM, each off until the operator configures
+it (`Audit:Streams:*`, see the deployment guide). Each sends the records in
+sequence order, at least once, from the oldest still kept, and keeps its own
+cursor, the sequence number it sent last, in `audit.stream_cursors`: a receiver
+that is down delays only its own stream, which resumes with the record that
+failed. One replica at a time sends a stream. A receiver drops duplicates by
+the record's event identifier or sequence number. The retention purge never
+deletes a record that an enabled stream has not sent, and the readiness check
+reports `Degraded` while a stream has not sent a record recorded more than
+`Audit:Streams:LagWarning` ago (15 minutes unless set).
+
+**Webhooks** follow [Standard Webhooks](https://www.standardwebhooks.com/),
+signed as the [notifications](#notifications) are: one `POST` per record, its
+`webhook-id` the record's `eventId`, its body `{ "type": "audit.record",
+"timestamp", "data" }` as the notifications' are, where `timestamp` is the
+record's `occurredAt` and `data` the record's canonical form (above) with its
+`hash` added. To check the chain, remove `hash` from `data`, hash the rest, and compare with `hash` and with the next record's
+`previousHash`. Any status but `2xx` is a failure.
+
+**Syslog** messages follow RFC 5424, over TLS (RFC 5425) unless the operator
+chose plain TCP, framed by octet counting (`MSG-LEN SP SYSLOG-MSG`). The header
+is `<PRI>1 TIMESTAMP HOSTNAME grant - MSGID -`: the facility is 13 (log audit),
+the severity 6 (informational) for a `succeeded` record and 5 (notice)
+otherwise, `TIMESTAMP` the record's `occurredAt`, `MSGID` the OCSF class's
+identifier, no structured data. The message is a UTF-8 byte order mark, then
+the record as an [OCSF](https://schema.ocsf.io/) 1.10 event in JSON:
+
+| OCSF attribute | Value |
+| --- | --- |
+| `class_uid`, `activity_id`, `type_uid` | From the table below; `type_uid` is `class_uid` × 100 + `activity_id` |
+| `time`, `metadata.logged_time` | `occurredAt`, `recordedAt`, in milliseconds since the epoch |
+| `metadata.uid`, `metadata.sequence`, `metadata.event_code` | `eventId`, `sequence`, `action` |
+| `metadata.version`, `metadata.product` | `1.10.0`; `Grant` and its version |
+| `metadata.correlation_uid` | `traceId` |
+| `status_id`, `status_detail` | 1 (`Success`) for `succeeded`, else 2 (`Failure`) with `reason` |
+| `severity_id` | 1 (`Informational`) for `succeeded`, else 2 (`Low`) |
+| `actor.user.uid` | `actor`; `type_id` 3 (`System`) for `grant`, `system` and `anonymous` |
+| `src_endpoint.ip`, `http_request.user_agent` | `clientAddress`, `userAgent` |
+| `raw_data` | The record's canonical form with its `hash`, as the webhook's `data` |
+| `user` (Authentication) | The subject who signed in or out |
+| `user`, `privileges`, `resources` (User Access Management) | The `requester`, the `profile`, the database |
+| `entity` (Entity Management) | The first target (`type`, `uid`) and its `name` when the details hold one; for an action without a target, `type` is the action's `<module>.<resource>` |
+| `api.operation`, `http_request`, `http_response.code` (API Activity) | `method` and `route` (or `path`), the `method`, `path` and `query`, the `status` |
+
+#### OCSF mapping
+
+| Action | OCSF class | Activity |
+| --- | --- | --- |
+| `security.session.signed-in`, `security.session.sign-in-failed` | Authentication (3002) | Logon (1) |
+| `security.session.signed-out` | Authentication (3002) | Logoff (2) |
+| `security.session.ended` (a refresh refused) | Authentication (3002) | Logoff (2), status `Failure` |
+| `security.call.refused` | API Activity (6003) | By `method`: Read (2) for `GET` and `HEAD`, Create (1) for `POST`, Update (3) for `PUT` and `PATCH`, Delete (4) for `DELETE`, Other (99) otherwise |
+| `<module>.api.read` | API Activity (6003) | Read (2) |
+| `access.request.submitted`, `access.request.refused`, `access.request.cancelled`, `access.request.lapsed` | User Access Management (3005) | Other (99), named after the verb (`Submitted`, `Refused`, ...) |
+| `access.request.approved` | User Access Management (3005) | Assign Privileges (1) when `granted`, else Other (99) |
+| `access.grant.expired`, `access.grant.relinquished`, `access.grant.revoked` | User Access Management (3005) | Revoke Privileges (2) |
+| `access.kind-policy.changed` | Entity Management (3004) | Update (3) |
+| `access.database-policy.changed` | Entity Management (3004) | Update (3) when `replaced`, else Create (1) |
+| `access.database-policy.removed` | Entity Management (3004) | Delete (4) |
+| `inventory.environment.defined`, `inventory.database.registered` | Entity Management (3004) | Create (1) |
+| `inventory.environment.reclassified`, `inventory.database.edited`, `inventory.database.owners-changed`, `inventory.database.profiles-changed` | Entity Management (3004) | Update (3) |
+| `inventory.database.moved` | Entity Management (3004) | Move (5) |
+| `inventory.database.retired` | Entity Management (3004) | Delete (4) |
+| `inventory.database.connection-checked` | Entity Management (3004) | Other (99), `Connection checked` |
+| `audit.records.purged` | Entity Management (3004) | Delete (4) |
+| `audit.level.set` | Entity Management (3004) | Update (3) |
+| Any other action | By category: Authentication (3002) for `security`, API Activity (6003) for `read`, Entity Management (3004) otherwise | Other (99), or Read (2) for `read` |
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |
@@ -436,4 +534,6 @@ request answers `401`.
 
 ## Health
 
-`/alive` answers while the process runs; `/health` also checks the database.
+`/alive` answers while the process runs; `/health` also checks the database,
+and answers `Degraded` while an audit stream has not sent a record recorded more
+than `Audit:Streams:LagWarning` ago ([Streaming to a SIEM](#streaming-to-a-siem)).

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209192129_InitialIdentity";
+    public override string LastMigrationId => "20261210095926_Outbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -35,6 +35,9 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsUnicode(false)
                     .HasColumnType("character varying(255)");
 
+                b.Property<DateTimeOffset>("ClaimsIssuedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Email")
                     .HasMaxLength(254)
                     .HasColumnType("character varying(254)");
@@ -50,6 +53,12 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)");
 
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Subject");
 
                 var index = b.HasIndex("Groups");
@@ -59,6 +68,54 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("LastSeenAt");
 
                 b.ToTable("people", "identity");
+            });
+
+        modelBuilder.Entity("Grant.SharedKernel.Messaging.OutboxMessage", b =>
+            {
+                var position = b.Property<long>("Position")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(position);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("RelayedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Position");
+
+                b.HasIndex("Id")
+                    .IsUnique();
+
+                b.HasIndex("Position")
+                    .HasDatabaseName("IX_outbox_pending_Position")
+                    .HasFilter("\"RelayedAt\" IS NULL");
+
+                b.ToTable("outbox", "identity");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

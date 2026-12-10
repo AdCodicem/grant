@@ -16,7 +16,7 @@ partial class AuditDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210091342_InitialAudit";
+    public override string LastMigrationId => "20261210094426_AuditStreams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -135,6 +135,23 @@ partial class AuditDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OccurredAt");
 
                 b.ToTable("records", "audit");
+            });
+
+        modelBuilder.Entity("Grant.Audit.Domain.AuditStreamCursor", b =>
+            {
+                b.Property<string>("Stream")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("Sequence")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Stream");
+
+                b.ToTable("stream_cursors", "audit");
             });
 #pragma warning restore 612, 618
     }

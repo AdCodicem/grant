@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Grant.Identity.Contracts;
+using Grant.SharedKernel.Webhooks;
 using Microsoft.Extensions.Options;
 
 namespace Grant.Access.Features.Notifications;
@@ -102,9 +103,6 @@ public sealed class WebhookOptions
 /// <summary>Checks the settings that data annotations cannot: the channels' required pairs and formats.</summary>
 public sealed class NotificationOptionsValidator : IValidateOptions<NotificationOptions>
 {
-    /// <summary>The prefix of a Standard Webhooks secret.</summary>
-    public const string SecretPrefix = "whsec_";
-
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, NotificationOptions options)
     {
@@ -153,33 +151,13 @@ public sealed class NotificationOptionsValidator : IValidateOptions<Notification
                 failures.Add("Notifications:Webhook:Url must be an absolute https address.");
             }
 
-            if (!TryReadSecret(webhook.Secret, out _))
+            if (!StandardWebhooks.TryReadSecret(webhook.Secret, out _))
             {
                 failures.Add("Notifications:Webhook:Secret must be whsec_ then 24 to 64 bytes in base64 when Notifications:Webhook:Url is set.");
             }
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
-    }
-
-    /// <summary>The key of a Standard Webhooks secret: the bytes after its prefix.</summary>
-    public static bool TryReadSecret(string? secret, out byte[] key)
-    {
-        key = [];
-        if (secret is null || !secret.StartsWith(SecretPrefix, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var encoded = secret.AsSpan(SecretPrefix.Length);
-        var buffer = new byte[(encoded.Length * 3 / 4) + 3];
-        if (!Convert.TryFromBase64Chars(encoded, buffer, out var written) || written is < 24 or > 64)
-        {
-            return false;
-        }
-
-        key = buffer[..written];
-        return true;
     }
 
     private static bool IsWebAddress(Uri address, bool allowHttp)

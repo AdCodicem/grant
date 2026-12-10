@@ -47,6 +47,20 @@ an account that may change the schema, then start the image with:
 | `Audit__Retention` | How long an audit record is kept, from `90.00:00:00` to `36500.00:00:00`; default `396.00:00:00` (13 months, PCI DSS asks 12) |
 | `Audit__PurgeEnabled` | `false` to stop this replica from purging the records past retention; default `true`. Several replicas may purge together |
 | `Audit__PurgeInterval` | How often the purge runs, from `00:01:00` to `7.00:00:00`; default `1.00:00:00` |
+| `Audit__Streams__Webhook__Url` | Your SIEM's webhook endpoint, an `https` address; the audit trail's webhook stream is off without it. Each record is posted once recorded, signed as the notifications are ([Streaming to a SIEM](../reference/index.md#streaming-to-a-siem)). Grant never logs it |
+| `Audit__Streams__Webhook__Secret` | Its signing secret, `whsec_` then 24 to 64 random bytes in base64, from your platform's secret store; required with `__Url`. Use another secret than the notifications' |
+| `Audit__Streams__Syslog__Host` | Your Syslog collector's host name or address; the Syslog stream, RFC 5424 messages carrying OCSF 1.10 events, is off without it |
+| `Audit__Streams__Syslog__Port` | Its port; default `6514` (Syslog over TLS) |
+| `Audit__Streams__Syslog__Transport` | `Tls` (default, RFC 5425: the collector's certificate is validated against `__Host`) or `Tcp`, the records in clear, only for a collector on the same host or a protected network that accepts nothing else |
+| `Audit__Streams__Syslog__CertificateAuthorityPath` | A PEM file of the certificate authorities that may issue the collector's certificate, for a private authority; the system's trust store without it |
+| `Audit__Streams__Syslog__ClientCertificatePath` | The certificate Grant presents to a collector that asks for one (mutual TLS): a PFX file, or a PEM certificate with `__ClientCertificateKeyPath`; mounted from your platform's secret store |
+| `Audit__Streams__Syslog__ClientCertificateKeyPath` | The client certificate's PEM private key |
+| `Audit__Streams__Syslog__ClientCertificatePassword` | The PFX's password, or the PEM key's when it is encrypted, from your platform's secret store |
+| `Audit__Streams__Syslog__Hostname` | The `HOSTNAME` field of the messages, printable ASCII without spaces; default the machine's name |
+| `Audit__Streams__SendEnabled` | `false` to stop this replica from sending the streams; default `true`. Several replicas may send: one at a time sends a stream, in order |
+| `Audit__Streams__Interval` | How often a stream looks for records to send, from `00:00:01` to `00:10:00`; default `00:00:05`. A failing stream waits twice as long after each failure, up to five minutes |
+| `Audit__Streams__BatchSize` | How many records one run of a stream sends at most, from 1 to 1000; default `100` |
+| `Audit__Streams__LagWarning` | How far behind a stream may fall before the readiness check (`/health`) reports `Degraded`, from `00:01:00` to `7.00:00:00`; default `00:15:00`. A record is never skipped, and the purge keeps every record a configured stream has not sent: a stream that stays down holds the purge back |
 | `Outbox__RelayEnabled` | `false` to stop this replica from relaying the events that modules publish to each other; default `true`. Several replicas may relay: one at a time relays a module's events, in order |
 | `Outbox__RelayInterval` | How often the relay looks for events, from `00:00:00.100` to `00:01:00`; default `00:00:01` |
 | `Outbox__BatchSize` | How many events one run relays at most, from 1 to 1000; default `100` |
@@ -69,6 +83,15 @@ signature and the timestamp before acting on a message
 ([Notifications](../reference/index.md#notifications)). A message that fails is
 retried, further apart each time, then given up and logged.
 
+Stream the audit trail to your SIEM, with a webhook, a Syslog collector or
+both: a copy kept outside Grant is the evidence that survives someone who could
+rewrite Grant's database. Each stream sends every record in order and is never
+given up: one that fails retries, and holds back the retention purge, until its
+receiver takes the record. Check a webhook's signature as a notification's;
+over Syslog, each message carries an OCSF event whose `raw_data` holds the
+record and its hash
+([Streaming to a SIEM](../reference/index.md#streaming-to-a-siem)).
+
 Run the host under its own database role, not the one that owns the schemas
 and runs the migrations: the audit trail's triggers refuse any change of a
 record, but the owner can set them aside. After the migrations, as the owner
@@ -80,7 +103,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA inventory, access, 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA inventory, access, identity TO grant_app;
 GRANT SELECT, INSERT ON audit.records TO grant_app;
 GRANT SELECT ON audit.anchor TO grant_app;
-GRANT EXECUTE ON FUNCTION audit.purge_before(timestamp with time zone) TO grant_app;
+GRANT SELECT, INSERT, UPDATE ON audit.stream_cursors TO grant_app;
+GRANT EXECUTE ON FUNCTION audit.purge_before(timestamp with time zone, bigint) TO grant_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE grant_owner IN SCHEMA inventory, access, identity
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO grant_app;
 ```
@@ -121,7 +145,9 @@ token endpoint and replaces the user's roles and groups with those of the new ID
 token. A refused or impossible refresh (no refresh token, `invalid_grant`, the
 provider unreachable) ends the session: the next call answers `401` and the SPA
 offers to sign in again. Each sign-in and refresh also records the person's
-subject, name, email and groups in Grant's people directory.
+subject, name, email and groups in Grant's people directory. The directory keeps
+the claims the provider issued last, by the ID token's `iat`, whatever the order
+in which sign-ins and refreshes reach Grant.
 
 ## Register a database
 

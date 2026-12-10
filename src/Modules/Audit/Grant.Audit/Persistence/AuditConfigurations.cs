@@ -41,3 +41,13 @@ internal sealed class AuditAnchorConfiguration : IEntityTypeConfiguration<AuditA
         builder.Property(anchor => anchor.Hash).HasMaxLength(64).IsFixedLength();
     }
 }
+
+internal sealed class AuditStreamCursorConfiguration : IEntityTypeConfiguration<AuditStreamCursor>
+{
+    public void Configure(EntityTypeBuilder<AuditStreamCursor> builder)
+    {
+        builder.ToTable("stream_cursors");
+        builder.HasKey(cursor => cursor.Stream);
+        builder.Property(cursor => cursor.Stream).HasMaxLength(20);
+    }
+}

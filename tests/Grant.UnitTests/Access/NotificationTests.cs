@@ -116,6 +116,46 @@ public sealed class NotificationTests
         notification.DatabaseId.Should().Be(databaseId);
         notification.EnvironmentKind.Should().BeNull();
         notification.Policy.Should().BeNull();
+        notification.Cause.Should().Be(PolicyChangeCause.Policy);
+    }
+
+    [Fact]
+    public void EnvironmentReclassified_should_keep_the_event_identifier_the_environment_and_the_new_kind_policy()
+    {
+        var eventId = Guid.CreateVersion7(Now);
+        var policy = ApprovalPolicy.DefaultFor(EnvironmentKind.Production);
+
+        var notification = Notification.EnvironmentReclassified(eventId, "staging", EnvironmentKind.NonProduction, EnvironmentKind.Production, policy, Carol, Now);
+
+        notification.Id.Should().Be(eventId);
+        notification.Type.Should().Be(NotificationType.PolicyChanged);
+        notification.Cause.Should().Be(PolicyChangeCause.EnvironmentReclassified);
+        notification.Environment.Should().Be("staging");
+        notification.PreviousEnvironmentKind.Should().Be(EnvironmentKind.NonProduction);
+        notification.EnvironmentKind.Should().Be(EnvironmentKind.Production);
+        notification.DatabaseId.Should().BeNull();
+        notification.Policy.Should().Be(policy);
+        notification.Actor.Should().Be(Carol);
+        notification.OccurredAt.Should().Be(Now);
+    }
+
+    [Fact]
+    public void DatabaseMoved_should_keep_the_event_identifier_both_environments_and_the_new_kind_policy()
+    {
+        var eventId = Guid.CreateVersion7(Now);
+        var databaseId = DatabaseId.New(Now);
+        var policy = ApprovalPolicy.DefaultFor(EnvironmentKind.Production);
+
+        var notification = Notification.DatabaseMoved(eventId, databaseId, "staging", EnvironmentKind.NonProduction, "production", EnvironmentKind.Production, policy, Carol, Now);
+
+        notification.Id.Should().Be(eventId);
+        notification.Cause.Should().Be(PolicyChangeCause.DatabaseMoved);
+        notification.DatabaseId.Should().Be(databaseId);
+        notification.PreviousEnvironment.Should().Be("staging");
+        notification.PreviousEnvironmentKind.Should().Be(EnvironmentKind.NonProduction);
+        notification.Environment.Should().Be("production");
+        notification.EnvironmentKind.Should().Be(EnvironmentKind.Production);
+        notification.Policy.Should().Be(policy);
     }
 }
 
@@ -191,37 +231,6 @@ public sealed class DeliveryTests
         delivery.Attempts.Should().Be(1);
         delivery.IsPending.Should().BeFalse();
         delivery.TryLease(Now.AddHours(1), Now.AddHours(2)).Should().BeFalse();
-    }
-}
-
-public sealed class WebhookSignatureTests
-{
-    [Fact]
-    public void Sign_should_match_the_example_of_the_Standard_Webhooks_specification()
-    {
-        // The specification's published test vector: a public example, not a secret of any system.
-        NotificationOptionsValidator.TryReadSecret("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", out var key).Should().BeTrue(); // gitleaks:allow
-
-        var signature = WebhookSignature.Sign(key, "msg_p5jXN8AQM9LWM0D4loKWxJek", 1614265330, """{"test": 2432232314}"""); // gitleaks:allow
-
-        signature.Should().Be("v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=");
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw")]
-    [InlineData("whsec_not base64!")]
-    [InlineData("whsec_c2hvcnQ=")]
-    public void TryReadSecret_should_refuse_a_secret_that_is_not_a_prefixed_base64_key_of_24_to_64_bytes(string? secret)
-        => NotificationOptionsValidator.TryReadSecret(secret, out _).Should().BeFalse();
-
-    [Fact]
-    public void TryReadSecret_should_accept_64_bytes_and_refuse_65()
-    {
-        NotificationOptionsValidator.TryReadSecret("whsec_" + Convert.ToBase64String(new byte[64]), out var key).Should().BeTrue();
-        key.Should().HaveCount(64);
-        NotificationOptionsValidator.TryReadSecret("whsec_" + Convert.ToBase64String(new byte[65]), out _).Should().BeFalse();
     }
 }
 

@@ -247,7 +247,7 @@ public sealed class InventoryAuditTests(GrantApiFactory api) : IClassFixture<Gra
         stale.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
         noVersion.StatusCode.Should().Be(HttpStatusCode.PreconditionRequired);
         noProfile.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await api.AuditRecordsAsync()).Select(record => record.EventId).Should().Equal(before.Select(record => record.EventId));
+        (await api.AuditRecordsAsync()).Where(IsNotARead).Select(record => record.EventId).Should().Equal(before.Where(IsNotARead).Select(record => record.EventId));
     }
 
     [Fact]
@@ -265,8 +265,11 @@ public sealed class InventoryAuditTests(GrantApiFactory api) : IClassFixture<Gra
         owners.StatusCode.Should().Be(HttpStatusCode.Conflict);
         retire.StatusCode.Should().Be(HttpStatusCode.Conflict);
         check.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await api.AuditRecordsAsync()).Select(record => record.EventId).Should().Equal(before.Select(record => record.EventId));
+        (await api.AuditRecordsAsync()).Where(IsNotARead).Select(record => record.EventId).Should().Equal(before.Where(IsNotARead).Select(record => record.EventId));
     }
+
+    // The tag reads (GET) are recorded at the Reads level; only changes matter here.
+    private static bool IsNotARead(AuditRecord record) => record.Category != AuditCategory.Read;
 
     private static void ShouldBeAChangeBy(string actor, AuditRecord record)
     {

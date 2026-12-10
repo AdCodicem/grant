@@ -330,6 +330,14 @@ otherwise the first sequence number that breaks, a record altered or the gap a
 removed one left. The database refuses every update, truncate and delete of the
 records, but the purge's.
 
+At the `Reads` level (`Audit:Level`, the default), every `GET` of the API is
+recorded once answered, as `<module>.api.read` in the `read` category, with
+`details` `{ "method", "route", "path", "query", "status" }` and, for one
+database or one request, its target. The audit trail's own reads are recorded
+at every level. A read Grant cannot record is not served: it answers `503`. The
+level in force is recorded as `audit.level.set` when the host starts and
+whenever it changes.
+
 ### Recorded actions
 
 Each action has a stable name, `<module>.<resource>.<verb>`, kept in the
@@ -412,6 +420,8 @@ These actions carry the reason in the record's `reason`.
 | Action | Category | Actor | Details |
 | --- | --- | --- | --- |
 | `audit.records.purged` | `change` | `grant` | `purged`, `throughSequence`, `recordedBefore` |
+| `audit.level.set` | `change` | `grant` | `level`, when the host starts and whenever it changes |
+| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status` |
 
 ## Session (backend for frontend)
 

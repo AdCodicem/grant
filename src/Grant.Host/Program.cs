@@ -75,7 +75,8 @@ app.MapBffEndpoints();
 
 var api = app.MapGroup(ModuleEndpoints.ApiPrefix)
     .WithValueObjectProblemDetails()
-    .AddEndpointFilter<CsrfHeaderFilter>();
+    .AddEndpointFilter<CsrfHeaderFilter>()
+    .AddEndpointFilter<Grant.Audit.Features.RecordReads.AuditReadsFilter>();
 api.MapInventoryEndpoints();
 api.MapAccessEndpoints();
 api.MapAuditEndpoints();

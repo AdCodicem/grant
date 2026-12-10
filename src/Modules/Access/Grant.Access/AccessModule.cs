@@ -4,6 +4,7 @@ using Grant.Access.Features.ChangeDatabasePolicy;
 using Grant.Access.Features.ChangeKindPolicy;
 using Grant.Access.Features.GetDatabasePolicy;
 using Grant.Access.Features.GetRequest;
+using Grant.Access.Features.InventoryChanges;
 using Grant.Access.Features.ListApprovals;
 using Grant.Access.Features.ListDatabaseGrants;
 using Grant.Access.Features.ListKindPolicies;
@@ -64,7 +65,8 @@ public static class AccessModule
 
     /// <summary>
     /// Registers the module: data access, settings, the background sweep of lapses and expiries, the
-    /// notifications and their dispatcher, and authorization policies. Handlers are found by
+    /// notifications and their dispatcher, the subscriber that announces the policy changes the
+    /// inventory causes, and authorization policies. Handlers are found by
     /// Mediator; the host registers an <see cref="SharedKernel.Identity.ICurrentUser"/>.
     /// </summary>
     public static IServiceCollection AddAccessModule(this IServiceCollection services)
@@ -77,6 +79,9 @@ public static class AccessModule
             .ValidateOnStart();
         services.AddHostedService<RequestSweeper>();
         services.AddNotifications();
+        services.AddScoped<AnnounceInventoryPolicyChanges>();
+        services.AddScoped<IIntegrationEventSubscriber<EnvironmentReclassifiedEvent>>(provider => provider.GetRequiredService<AnnounceInventoryPolicyChanges>());
+        services.AddScoped<IIntegrationEventSubscriber<DatabaseMovedEvent>>(provider => provider.GetRequiredService<AnnounceInventoryPolicyChanges>());
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadPolicy, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(KindPoliciesWritePolicy, policy => policy.RequireRole(InventoryRoles.Administrator));

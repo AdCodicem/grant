@@ -3,6 +3,7 @@ using Grant.Audit.Features.Chain;
 using Grant.Audit.Features.PurgeRecords;
 using Grant.Audit.Features.RecordEvents;
 using Grant.Audit.Features.RecordReads;
+using Grant.Audit.Features.Streams;
 using Grant.Audit.Features.VerifyIntegrity;
 using Grant.Audit.Persistence;
 using Grant.Inventory.Contracts;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
@@ -40,7 +42,7 @@ public static class AuditModule
 
     /// <summary>
     /// Registers the module: data access, the chain, the subscriber that records every integration
-    /// event, the direct trail, the retention purge and the authorization policy.
+    /// event, the direct trail, the retention purge, the streams to a SIEM and the authorization policy.
     /// </summary>
     public static IServiceCollection AddAuditModule(this IServiceCollection services)
     {
@@ -56,6 +58,7 @@ public static class AuditModule
         services.AddHostedService<AuditPurger>();
         services.AddScoped<AuditReadsFilter>();
         services.AddHostedService<AuditLevelRecorder>();
+        services.AddAuditStreams();
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadAllPolicy, policy => policy.RequireRole(InventoryRoles.Administrator));
         return services;
@@ -67,6 +70,25 @@ public static class AuditModule
         var group = api.MapGroup("/audit").WithTags("Audit");
         group.MapVerifyIntegrity();
         return api;
+    }
+
+    private static void AddAuditStreams(this IServiceCollection services)
+    {
+        services.AddOptions<AuditStreamOptions>()
+            .BindConfiguration(AuditStreamOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AuditStreamOptions>, AuditStreamOptionsValidator>();
+        services.AddScoped<IAuditSink, WebhookAuditSink>();
+        services.AddScoped<IAuditSink, SyslogAuditSink>();
+        services.AddScoped<AuditStreamer>();
+        // As the notifications' client: the endpoint is the operator's, a redirect is not followed,
+        // and nothing is logged, since the URL can be the receiver's only credential.
+        services.AddHttpClient(WebhookAuditSink.ClientName, client => client.Timeout = WebhookAuditSink.Timeout)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+        services.AddHostedService<AuditStreamService>();
+        services.AddHealthChecks().AddCheck<AuditStreamHealthCheck>("audit-streams", tags: ["ready"]);
     }
 
     internal static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder npgsql)

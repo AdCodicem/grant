@@ -17,6 +17,9 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
     /// <summary>Where the chain starts: one row.</summary>
     public DbSet<AuditAnchor> Anchor => Set<AuditAnchor>();
 
+    /// <summary>How far each stream to a SIEM has gone: one row per stream.</summary>
+    public DbSet<AuditStreamCursor> StreamCursors => Set<AuditStreamCursor>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         => configurationBuilder.ConfigureValueObjects(typeof(UserId).Assembly);

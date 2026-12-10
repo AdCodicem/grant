@@ -124,7 +124,10 @@ the outcome is one of:
 | `unsupported-server` | Another engine or a version Grant does not support, or a PostgreSQL server that asked to sign in otherwise than with SCRAM |
 | `failed` | Anything else; Grant's logs say more |
 
-The server's own error never reaches the browser.
+The server's own error never reaches the browser. A check is recorded whatever
+ends it (see `inventory.database.connection-checked` below), so the audit trail
+can also hold `cancelled`: the call was cancelled while the check ran, and
+answered nothing.
 
 ## Approval policies
 
@@ -324,20 +327,31 @@ microsecond (`2026-12-10T09:30:00.123456Z`); a missing value is `null`.
 The first record follows the genesis, 64 zeros. Records are numbered from 1
 without a gap. The retention purge (`Audit:Retention`, 396 days unless set)
 deletes the oldest records and keeps the last one deleted as the chain's
-anchor: the next record follows its hash.
+anchor: the next record follows its hash. The database itself refuses a purge
+of the 90 days before the newest record, the shortest retention allowed, and
+logs every purge in `audit.purges` (when, up to which record, how many, the
+anchor's hash, the database role), a table nothing can change.
 
 `GET /api/audit/integrity` answers `{ "intact", "checked", "anchorSequence",
 "anchorHash", "lastSequence", "firstBrokenSequence" }`: whether every record,
 from the anchor on, follows the previous one and carries its own hash, and
 otherwise the first sequence number that breaks, a record altered or the gap a
-removed one left. The database refuses every update, truncate and delete of the
-records, but the purge's.
+removed one left. The database refuses every update and truncate of the
+records, whatever the session, and every delete but the purge's.
+
+A record's `clientAddress` is the address of the connection, or, for a call
+through a reverse proxy the operator listed in `ForwardedHeaders` (see the
+deployment guide), the client's address that proxy forwarded in
+`X-Forwarded-For`; from any other sender the header is ignored.
 
 At the `Reads` level (`Audit:Level`, the default), every `GET` of the API is
 recorded once answered, as `<module>.api.read` in the `read` category, with
 `details` `{ "method", "route", "path", "query", "status" }` and, for one
 database or one request, its target. The audit trail's own reads are recorded
-at every level. A read Grant cannot record is not served: it answers `503`. The
+at every level. A read refused `401` or `403` is not recorded as a read but as
+`security.call.refused`, at every level, so a refused call leaves one record
+(or, from a client that is not signed in, counts in one: see Security below).
+A read Grant cannot record is not served: it answers `503`. The
 level in force is recorded as `audit.level.set` when the host starts and
 whenever it changes.
 
@@ -357,10 +371,25 @@ the next page. Each item holds the record's fields as above, with `targets` as
 
 `GET /api/audit/records/export` takes the same filters and `format`: `jsonl`
 (the default) writes one record per line in its canonical form with its
-`hash`, so a reader can recompute every hash and follow the chain offline;
-`csv` writes RFC 4180 with a header row, `targets` and `details` as JSON, and
-an apostrophe before any field a spreadsheet would read as a formula. Both
-stream oldest first.
+`hash`, so a reader can recompute every hash offline; `csv` writes RFC 4180
+with a header row, `targets` and `details` as JSON, and an apostrophe before
+any field a spreadsheet would read as a formula. Both stream oldest first.
+
+What an export lets a reader check depends on its filters:
+
+- **An unfiltered export, or one filtered by period only** (`from`, `to`), read
+  by someone who sees every record (an auditor or an inventory administrator),
+  holds a contiguous run of the chain, and can be checked as a chain: each
+  record's `hash` is the SHA-256 of its canonical form without `hash`, and each
+  record's `previousHash` is the previous record's `hash`. The first record's
+  `previousHash` is the hash of the record just before the run, or, for an
+  export from the oldest record kept, the anchor's: the genesis (64 zeros), or
+  the last record the retention purge deleted. No export states the anchor:
+  read it from `GET /api/audit/integrity` (`anchorSequence`, `anchorHash`).
+- **An export filtered by actor, database, action, category or outcome, or
+  narrowed by the reader's scope** (an owner's databases, a user's own
+  actions), has gaps: each record's own `hash` can be checked, record by
+  record, but not the links between them.
 
 ### Recorded actions
 
@@ -387,7 +416,17 @@ cannot sign them in.
 | `inventory.database.connection-checked` | `privileged` | database | `databaseId`, `engine`, `host`, `port`, `catalog`, `connectionSecret`, `result` (the check's outcome), `serverVersion`; `succeeded`, or `failed` for any other result |
 
 A change that changes nothing (the same kind, the same owners) and a change
-that is refused (`400`, `409`, `412`, `428`) record nothing.
+that is refused (`400`, `409`, `412`, `428`) record nothing; one refused `401`
+or `403` is recorded as `security.call.refused`.
+
+`inventory.database.connection-checked` records every use of Grant's
+privileged credential, whatever ends it, once the check has started: its own
+outcome; `cancelled` when the call is cancelled during the check (the client
+went away, the host is stopping), with the call then answering nothing; or
+`failed` when a checker throws an error it does not classify, with the call
+answering `500`. The record is written once the check ends, detached from the
+call's cancellation and within 30 seconds; if it cannot be written, the call
+fails.
 
 #### Access
 
@@ -434,10 +473,33 @@ These actions carry the reason in the record's `reason`.
 | Action | Category | Outcome | Reason | Details |
 | --- | --- | --- | --- | --- |
 | `security.session.signed-in` | `security` | `succeeded` | | |
-| `security.session.sign-in-failed` | `security` | `refused` | The provider's error, or a reserved subject | |
+| `security.session.sign-in-failed` | `security` | `refused` | The provider's error, cut to 2000 characters, or a reserved subject | |
 | `security.session.signed-out` | `security` | `succeeded` | | |
 | `security.session.ended` | `security` | `refused` | Why the session could not be refreshed | |
-| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `path`, `status` (`401`, `403`, `400`) |
+| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, `no anti-forgery header`, or `too many calls` | `method`, `route`, `path`, `status` (`401`, `403`, `400`, `429`); counted ones (`401` without a session, `429`) also `count`, `lastAt`, and `otherSources` when they stand for many addresses |
+
+Every `401` and `403` an `/api` call answers is recorded as
+`security.call.refused`, at every level and whatever refused it: the
+authorization middleware (no session, no role) or the endpoint itself (deciding
+one's own request, changing the policy of a database one does not own, listing
+retired databases without the role). A refused read is recorded this way and
+not as `<module>.api.read`. A `404`, Grant's answer for what the caller may not
+see, is not a refusal. A reason longer than 2000 characters is cut. A security
+event Grant cannot record is not served: the call answers `503`.
+
+A signed-in user's refusal is recorded once per call. Calls from clients that
+are not signed in are counted instead, since anyone can repeat them at will:
+the `401`s, and the `429`s of the rate limiter (`RateLimiting:Anonymous`, see
+the deployment guide), which limits those clients per address on `/api`, `/bff`
+and the OpenID Connect callbacks. Each replica records, every
+`Audit:CountInterval` (a minute by default) and when it stops, one record per
+client address and reason: the first call of the interval, its time as the
+record's, with `count` the number of calls and `lastAt` the time of the last.
+Past 10,000 addresses in one interval, the others share one record per reason,
+without a client address and with `otherSources` set. A counted call is
+answered before it is recorded, so it never answers `503`; counts that cannot
+be written are kept for the next interval, and lost if the replica stops
+before they are written.
 
 #### Audit
 
@@ -445,13 +507,14 @@ These actions carry the reason in the record's `reason`.
 | --- | --- | --- | --- |
 | `audit.records.purged` | `change` | `grant` | `purged`, `throughSequence`, `recordedBefore` |
 | `audit.level.set` | `change` | `grant` | `level`, when the host starts and whenever it changes |
-| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status` |
+| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status`; `succeeded` below `400`, `failed` otherwise (a `401` or `403` is a `security.call.refused`) |
 
 ### Streaming to a SIEM
 
 Two streams copy every record to a SIEM, each off until the operator configures
 it (`Audit:Streams:*`, see the deployment guide). Each sends the records in
-sequence order, at least once, from the oldest still kept, and keeps its own
+sequence order from the oldest still kept, the webhook stream at least once,
+the Syslog stream without that guarantee (below), and keeps its own
 cursor, the sequence number it sent last, in `audit.stream_cursors`: a receiver
 that is down delays only its own stream, which resumes with the record that
 failed. One replica at a time sends a stream. A receiver drops duplicates by
@@ -466,10 +529,19 @@ signed as the [notifications](#notifications) are: one `POST` per record, its
 "timestamp", "data" }` as the notifications' are, where `timestamp` is the
 record's `occurredAt` and `data` the record's canonical form (above) with its
 `hash` added. To check the chain, remove `hash` from `data`, hash the rest, and compare with `hash` and with the next record's
-`previousHash`. Any status but `2xx` is a failure.
+`previousHash`. Any status but `2xx` is a failure. A record counts as sent once
+the endpoint answers `2xx`, so the webhook stream delivers every record at
+least once.
 
 **Syslog** messages follow RFC 5424, over TLS (RFC 5425) unless the operator
-chose plain TCP, framed by octet counting (`MSG-LEN SP SYSLOG-MSG`). The header
+chose plain TCP, framed by octet counting (`MSG-LEN SP SYSLOG-MSG`). Syslog has
+no acknowledgment: a record counts as sent once written to the connection,
+which only means the operating system took it, and the cursor moves past it.
+Records written to a connection that the collector then drops, or that it had
+not read when it failed, can be lost from the SIEM's copy, up to a whole run
+(`Audit:Streams:BatchSize`); they stay in Grant's trail, and the gap shows in
+`metadata.sequence`. A failure to connect or to write is retried as the
+webhook's is. The header
 is `<PRI>1 TIMESTAMP HOSTNAME grant - MSGID -`: the facility is 13 (log audit),
 the severity 6 (informational) for a `succeeded` record and 5 (notice)
 otherwise, `TIMESTAMP` the record's `occurredAt`, `MSGID` the OCSF class's

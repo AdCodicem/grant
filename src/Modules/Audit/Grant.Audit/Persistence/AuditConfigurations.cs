@@ -14,11 +14,11 @@ internal sealed class AuditRecordConfiguration : IEntityTypeConfiguration<AuditR
         builder.Property(record => record.Sequence).ValueGeneratedNever();
         // An action is recorded once, however many times it is delivered.
         builder.HasIndex(record => record.EventId).IsUnique();
-        builder.Property(record => record.Action).HasMaxLength(100);
+        builder.Property(record => record.Action).HasMaxLength(AuditRecord.ActionMaxLength);
         builder.Property(record => record.Category).HasConversion<string>().HasMaxLength(20);
         builder.Property(record => record.Outcome).HasConversion<string>().HasMaxLength(20);
         builder.Property(record => record.Targets).HasColumnType("jsonb");
-        builder.Property(record => record.Reason).HasMaxLength(2000);
+        builder.Property(record => record.Reason).HasMaxLength(AuditRecord.ReasonMaxLength);
         builder.Property(record => record.Details).HasColumnType("jsonb");
         builder.Property(record => record.ClientAddress).HasMaxLength(45);
         builder.Property(record => record.UserAgent).HasMaxLength(500);

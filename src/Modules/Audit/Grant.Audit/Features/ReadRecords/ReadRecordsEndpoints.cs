@@ -1,3 +1,4 @@
+using Grant.Audit.Domain;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Identity;
 using Grant.SharedKernel.Serialization;
@@ -141,9 +142,9 @@ public static class ReadRecordsEndpoints
                 errors["outcome"] = ["succeeded, failed or refused."];
             }
 
-            if (Action is { Length: > 100 })
+            if (Action?.Length > AuditRecord.ActionMaxLength)
             {
-                errors["action"] = ["At most 100 characters."];
+                errors["action"] = [$"At most {AuditRecord.ActionMaxLength} characters."];
             }
 
             if (From is { } from && To is { } to && to <= from)

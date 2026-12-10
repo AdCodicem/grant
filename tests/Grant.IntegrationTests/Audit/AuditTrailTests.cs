@@ -77,6 +77,10 @@ public sealed class AuditTrailTests(GrantApiFactory api) : IClassFixture<GrantAp
     [InlineData("TRUNCATE audit.records")]
     [InlineData("UPDATE audit.anchor SET \"Sequence\" = 5")]
     [InlineData("DELETE FROM audit.anchor")]
+    [InlineData("BEGIN; SELECT set_config('grant.audit_purge', 'on', true); DELETE FROM audit.anchor; COMMIT;")]
+    [InlineData("INSERT INTO audit.purges (\"PurgedAt\", \"Cutoff\", \"ThroughSequence\", \"Purged\", \"AnchorHash\", \"PurgedBy\") VALUES (now(), now(), 1, 1, repeat('0', 64), current_user); DELETE FROM audit.purges")]
+    [InlineData("BEGIN; INSERT INTO audit.purges (\"PurgedAt\", \"Cutoff\", \"ThroughSequence\", \"Purged\", \"AnchorHash\", \"PurgedBy\") VALUES (now(), now(), 1, 1, repeat('0', 64), current_user); SELECT set_config('grant.audit_purge', 'on', true); DELETE FROM audit.purges; COMMIT;")]
+    [InlineData("TRUNCATE audit.purges")]
     public async Task The_database_should_refuse_a_change_of_the_trail_when_it_is_not_the_purge(string statement)
     {
         await AppendAsync(Entry("inventory.databases.read"));
@@ -85,6 +89,19 @@ public sealed class AuditTrailTests(GrantApiFactory api) : IClassFixture<GrantAp
 
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
         Assert.Single(await RecordsAsync());
+    }
+
+    [Fact]
+    public async Task The_database_should_refuse_an_update_of_a_record_even_with_the_purges_flag_raised()
+    {
+        await AppendAsync(Entry("inventory.databases.read"));
+
+        // Any session may raise a custom setting: the purge's flag never opens a record to an update.
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            "BEGIN; SELECT set_config('grant.audit_purge', 'on', true); UPDATE audit.records SET \"Reason\" = 'rewritten'; COMMIT;"));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
+        Assert.Null(Assert.Single(await RecordsAsync()).Reason);
     }
 
     [Fact]
@@ -153,6 +170,23 @@ public sealed class AuditTrailTests(GrantApiFactory api) : IClassFixture<GrantAp
         Assert.Equal(PurgeRecordsHandler.Action, records[^1].Action);
         Assert.Equal(UserId.System, records[^1].Actor);
         Assert.Contains(records, record => record.Action == "inventory.databases.read");
+        Assert.Equal(1L, await ScalarAsync<long>($"SELECT count(*) FROM audit.purges WHERE \"ThroughSequence\" = {result.AnchorSequence} AND \"Purged\" = {result.Purged}"));
+    }
+
+    [Fact]
+    public async Task The_database_should_refuse_a_purge_of_the_last_90_days_whoever_asks()
+    {
+        await AppendAsync(Entry("inventory.databases.read"));
+        api.Clock.Advance(TimeSpan.FromDays(89));
+        await AppendAsync(Entry("inventory.databases.read"));
+
+        // The host's role may call the purge: it still cannot erase the recent trail.
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            "SELECT audit.purge_before('infinity', 9223372036854775807)"));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
+        Assert.Equal(2, (await RecordsAsync()).Count);
+        Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM audit.purges"));
     }
 
     [Fact]
@@ -204,6 +238,14 @@ public sealed class AuditTrailTests(GrantApiFactory api) : IClassFixture<GrantAp
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(statement, connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<T> ScalarAsync<T>(string statement)
+    {
+        await using var connection = new NpgsqlConnection(api.DatabaseConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(statement, connection);
+        return (T)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     /// <summary>What a database superuser can do: set the triggers aside and change a record.</summary>

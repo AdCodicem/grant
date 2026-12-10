@@ -37,3 +37,18 @@ public interface IAuditTrail
     /// </summary>
     ValueTask AppendAsync(AuditEntry entry, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Counts entries instead of appending each one, for actions anyone can repeat at will, such as an
+/// anonymous call refused: one record per client address, action and reason is appended per
+/// interval, with the number of calls it stands for, so the number of appends stays bounded
+/// whatever the number of calls.
+/// </summary>
+public interface IAuditCounter
+{
+    /// <summary>
+    /// Counts <paramref name="entry"/>: the first entry of an interval is the one recorded, with
+    /// <c>count</c> and <c>lastAt</c> added to its details. Never touches the database.
+    /// </summary>
+    void Count(AuditEntry entry);
+}

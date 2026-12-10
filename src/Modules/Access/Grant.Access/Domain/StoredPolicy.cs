@@ -1,14 +1,18 @@
+using Grant.Access.Contracts;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 
 namespace Grant.Access.Domain;
 
 /// <summary>
 /// An approval policy as stored: its columns, and who changed it last. A kind's policy and a
-/// database's own policy share them.
+/// database's own policy share them. Each change raises its integration event.
 /// </summary>
-public abstract class StoredPolicy : IAuditable
+public abstract class StoredPolicy : IAuditable, IPublishesEvents
 {
+    private readonly PendingEvents _events = new();
+
     /// <summary>For EF Core.</summary>
     private protected StoredPolicy()
     {
@@ -47,7 +51,22 @@ public abstract class StoredPolicy : IAuditable
     public DateTimeOffset ModifiedAt { get; private set; }
 
     /// <summary>Replaces the policy.</summary>
-    public void Change(ApprovalPolicy policy) => Apply(policy);
+    /// <param name="policy">The policy from now on.</param>
+    /// <param name="actor">Who replaces it.</param>
+    /// <param name="now">When.</param>
+    public void Change(ApprovalPolicy policy, UserId actor, DateTimeOffset now)
+    {
+        Apply(policy);
+        _events.Raise(Changed(replaced: true, actor, now));
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<IntegrationEvent> DequeueEvents() => _events.Dequeue();
+
+    /// <summary>The event of the policy given, or replaced when <paramref name="replaced"/>.</summary>
+    private protected abstract IntegrationEvent Changed(bool replaced, UserId actor, DateTimeOffset now);
+
+    private protected void Raise(IntegrationEvent integrationEvent) => _events.Raise(integrationEvent);
 
     private void Apply(ApprovalPolicy policy)
     {
@@ -72,9 +91,27 @@ public sealed class KindPolicy : StoredPolicy
     /// <summary>The environment kind the policy applies to.</summary>
     public EnvironmentKind Kind { get; private set; }
 
-    /// <summary>Gives <paramref name="kind"/> its own policy.</summary>
-    public static KindPolicy Define(EnvironmentKind kind, ApprovalPolicy policy)
-        => Enum.IsDefined(kind) ? new KindPolicy(kind, policy) : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown environment kind.");
+    /// <summary>Gives <paramref name="kind"/> its own policy, in place of its default.</summary>
+    /// <param name="kind">The environment kind.</param>
+    /// <param name="policy">Its policy from now on.</param>
+    /// <param name="actor">Who gives it.</param>
+    /// <param name="now">When.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The kind is unknown.</exception>
+    public static KindPolicy Define(EnvironmentKind kind, ApprovalPolicy policy, UserId actor, DateTimeOffset now)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown environment kind.");
+        }
+
+        var defined = new KindPolicy(kind, policy);
+        defined.Raise(defined.Changed(replaced: false, actor, now));
+        return defined;
+    }
+
+    /// <inheritdoc />
+    private protected override IntegrationEvent Changed(bool replaced, UserId actor, DateTimeOffset now)
+        => new KindPolicyChanged(Kind, Policy.ToTerms()) { Id = Guid.CreateVersion7(now), Actor = actor, OccurredAt = now };
 }
 
 /// <summary>A database's own policy, given by its owners or an inventory administrator in place of its kind's.</summary>
@@ -91,6 +128,25 @@ public sealed class DatabasePolicy : StoredPolicy
     /// <summary>The database the policy applies to.</summary>
     public DatabaseId DatabaseId { get; private set; }
 
-    /// <summary>Gives a database its own policy.</summary>
-    public static DatabasePolicy Define(DatabaseId databaseId, ApprovalPolicy policy) => new(databaseId, policy);
+    /// <summary>Gives a database its own policy, in place of its kind's.</summary>
+    /// <param name="databaseId">The database.</param>
+    /// <param name="policy">Its policy from now on.</param>
+    /// <param name="actor">Who gives it.</param>
+    /// <param name="now">When.</param>
+    public static DatabasePolicy Define(DatabaseId databaseId, ApprovalPolicy policy, UserId actor, DateTimeOffset now)
+    {
+        var defined = new DatabasePolicy(databaseId, policy);
+        defined.Raise(defined.Changed(replaced: false, actor, now));
+        return defined;
+    }
+
+    /// <summary>Records its removal: the database follows its kind's policy again once the caller deletes it.</summary>
+    /// <param name="actor">Who removes it.</param>
+    /// <param name="now">When.</param>
+    public void Remove(UserId actor, DateTimeOffset now)
+        => Raise(new DatabasePolicyRemoved(DatabaseId, Policy.ToTerms()) { Id = Guid.CreateVersion7(now), Actor = actor, OccurredAt = now });
+
+    /// <inheritdoc />
+    private protected override IntegrationEvent Changed(bool replaced, UserId actor, DateTimeOffset now)
+        => new DatabasePolicyChanged(DatabaseId, Policy.ToTerms(), replaced) { Id = Guid.CreateVersion7(now), Actor = actor, OccurredAt = now };
 }

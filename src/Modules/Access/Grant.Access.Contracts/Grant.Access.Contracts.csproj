@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../../../Shared/Grant.SharedKernel/Grant.SharedKernel.csproj" />
+    <ProjectReference Include="../../Inventory/Grant.Inventory.Contracts/Grant.Inventory.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="AdCodicem.ValueObjects" />
   </ItemGroup>
 </Project>

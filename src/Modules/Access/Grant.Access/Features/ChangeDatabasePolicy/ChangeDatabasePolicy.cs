@@ -31,7 +31,7 @@ public sealed record DatabasePolicyChanged(DatabasePolicyResponse Policy);
 public union ChangeDatabasePolicyOutcome(DatabasePolicyChanged, DatabaseNotFound, NotAnOwner, DatabaseRetired, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="ChangeDatabasePolicy"/>.</summary>
-public sealed class ChangeDatabasePolicyHandler(AccessDbContext db, ISender sender) : ICommandHandler<ChangeDatabasePolicy, ChangeDatabasePolicyOutcome>
+public sealed class ChangeDatabasePolicyHandler(AccessDbContext db, ISender sender, TimeProvider clock) : ICommandHandler<ChangeDatabasePolicy, ChangeDatabasePolicyOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<ChangeDatabasePolicyOutcome> Handle(ChangeDatabasePolicy command, CancellationToken cancellationToken)
@@ -64,7 +64,7 @@ public sealed class ChangeDatabasePolicyHandler(AccessDbContext db, ISender send
                 return new VersionStale();
             }
 
-            own.Change(command.Policy);
+            own.Change(command.Policy, command.Caller.Id, clock.GetUtcNow());
             return await db.TrySaveAsync(cancellationToken)
                 ? new DatabasePolicyChanged(await db.DescribeAsync(database, cancellationToken))
                 : new VersionStale();
@@ -76,7 +76,7 @@ public sealed class ChangeDatabasePolicyHandler(AccessDbContext db, ISender send
             return new VersionStale();
         }
 
-        db.DatabasePolicies.Add(DatabasePolicy.Define(database.Id, command.Policy));
+        db.DatabasePolicies.Add(DatabasePolicy.Define(database.Id, command.Policy, command.Caller.Id, clock.GetUtcNow()));
         try
         {
             await db.SaveChangesAsync(cancellationToken);

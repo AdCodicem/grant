@@ -327,7 +327,10 @@ microsecond (`2026-12-10T09:30:00.123456Z`); a missing value is `null`.
 The first record follows the genesis, 64 zeros. Records are numbered from 1
 without a gap. The retention purge (`Audit:Retention`, 396 days unless set)
 deletes the oldest records and keeps the last one deleted as the chain's
-anchor: the next record follows its hash.
+anchor: the next record follows its hash. The database itself refuses a purge
+of the 90 days before the newest record, the shortest retention allowed, and
+logs every purge in `audit.purges` (when, up to which record, how many, the
+anchor's hash, the database role), a table nothing can change.
 
 `GET /api/audit/integrity` answers `{ "intact", "checked", "anchorSequence",
 "anchorHash", "lastSequence", "firstBrokenSequence" }`: whether every record,

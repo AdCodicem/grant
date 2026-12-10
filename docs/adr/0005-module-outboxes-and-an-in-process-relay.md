@@ -44,21 +44,24 @@ them from a relay inside the host to the modules that subscribe to them:
   schema, in the same transaction. No handler writes an event by hand, so no
   change can forget its own.
 - **Relayed in process.** A background relay per module reads its outbox in
-  order, leases a batch for two minutes through the row version (PostgreSQL
-  `xmin`) so that replicas never relay one row twice at once, hands each event
-  to every subscriber through Mediator, and marks the row relayed once all of
-  them succeeded. A failure retries the row with the backoff of ADR 4 (30
-  seconds, four times longer each time, up to 4 hours); a row is never given
-  up, so a stuck subscriber shows in the health check instead of losing
-  events. Relayed rows are deleted after `Outbox:Retention`.
+  order and hands each event to every subscriber registered in the container
+  for its type or one of its base types (`IIntegrationEventSubscriber<T>`; a
+  subscriber to `IntegrationEvent` hears them all), then marks the row
+  relayed. One replica at a time relays a module's outbox: a run holds a
+  PostgreSQL advisory lock for its transaction, and a replica that cannot take
+  it skips its run. A failure retries the row with the backoff of ADR 4 (30
+  seconds, four times longer each time, up to 4 hours) and holds the rows
+  behind it, so that order is kept; a row is never given up, so a stuck
+  subscriber shows in the readiness health check instead of losing events.
+  Relayed rows are deleted after `Outbox:Retention`.
 - **At least once, idempotent subscribers.** A subscriber may see an event
   twice (a replica stopped after delivering, before marking). Each one
   deduplicates by the event's identifier: the audit trail by a unique key on
   it, Access through a `processed_events` table written in the transaction of
   its own reaction.
 - **Order per module.** Events of one module reach a subscriber in the order
-  they were committed; nothing orders events of two modules, and no
-  subscriber relies on it.
+  they were written to the outbox; nothing orders events of two modules, and
+  no subscriber relies on it.
 - **Access's notification outbox stays.** It remains Access's internal queue
   of emails and webhooks (ADR 4); Access's notifications for Inventory's
   events are written there by its subscriber, in the transaction that records
@@ -100,3 +103,9 @@ is sent ([M03, what is recorded](../milestones/M03.md#what-is-recorded)).
   one table per module.
 - **Mediator notifications published after `SaveChanges`**: in process and
   simple, but a crash between the commit and the publication loses the event.
+  The relay does not dispatch through Mediator either: its source generator
+  sees only the host's handlers, and a subscriber to every event needs
+  dispatch by base type.
+- **Leasing each row through its row version**, as the notification
+  dispatcher does: replicas would relay different rows at once, and a
+  module's events could reach a subscriber out of order.

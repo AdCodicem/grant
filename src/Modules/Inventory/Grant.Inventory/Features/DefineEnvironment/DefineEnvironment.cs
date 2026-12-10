@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +40,7 @@ public union DefineEnvironmentOutcome(EnvironmentDefined, EnvironmentClassified,
 /// current version; defining one needs none, and a version for an environment that does not exist,
 /// or one defined by someone else meanwhile, is stale.
 /// </summary>
-public sealed class DefineEnvironmentHandler(InventoryDbContext db) : ICommandHandler<DefineEnvironment, DefineEnvironmentOutcome>
+public sealed class DefineEnvironmentHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider) : ICommandHandler<DefineEnvironment, DefineEnvironmentOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<DefineEnvironmentOutcome> Handle(DefineEnvironment command, CancellationToken cancellationToken)
@@ -54,7 +55,7 @@ public sealed class DefineEnvironmentHandler(InventoryDbContext db) : ICommandHa
             return new VersionStale();
         }
 
-        var defined = DeploymentEnvironment.Define(command.Name, command.Kind);
+        var defined = DeploymentEnvironment.Define(command.Name, command.Kind, InventoryChange.Now(actor, timeProvider));
         db.Environments.Add(defined);
         try
         {
@@ -81,7 +82,7 @@ public sealed class DefineEnvironmentHandler(InventoryDbContext db) : ICommandHa
             return new VersionStale();
         }
 
-        environment.Classify(command.Kind);
+        environment.Classify(command.Kind, InventoryChange.Now(actor, timeProvider));
 
         // Another reclassification may land between the read and this save: xmin catches it.
         return await db.TrySaveAsync(cancellationToken)

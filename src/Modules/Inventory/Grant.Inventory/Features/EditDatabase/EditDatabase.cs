@@ -3,6 +3,7 @@ using Grant.Inventory.Domain;
 using Grant.Inventory.Features.RegisterDatabase;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Concurrency;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 using Mediator;
@@ -47,7 +48,7 @@ public union EditDatabaseOutcome(
     EnvironmentNotDefined);
 
 /// <summary>Handles <see cref="EditDatabase"/>.</summary>
-public sealed class EditDatabaseHandler(InventoryDbContext db) : ICommandHandler<EditDatabase, EditDatabaseOutcome>
+public sealed class EditDatabaseHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider) : ICommandHandler<EditDatabase, EditDatabaseOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<EditDatabaseOutcome> Handle(EditDatabase command, CancellationToken cancellationToken)
@@ -77,12 +78,27 @@ public sealed class EditDatabaseHandler(InventoryDbContext db) : ICommandHandler
             return new DatabaseAlreadyRegistered(other);
         }
 
-        if (!await db.Environments.AnyAsync(environment => environment.Name == command.Environment, cancellationToken))
+        var environments = await db.Environments
+            .AsNoTracking()
+            .Where(environment => environment.Name == command.Environment || environment.Name == database.Environment)
+            .ToListAsync(cancellationToken);
+        if (environments.Find(environment => environment.Name == command.Environment) is not { } target)
         {
             return new EnvironmentNotDefined(command.Environment);
         }
 
-        database.Edit(command.Name, command.Environment, command.Hosting, command.Host, command.Port, command.Catalog, command.ConnectionSecret);
+        // An environment is never deleted, so the database's own is always there.
+        var current = environments.Single(environment => environment.Name == database.Environment);
+        database.Edit(
+            command.Name,
+            current,
+            target,
+            command.Hosting,
+            command.Host,
+            command.Port,
+            command.Catalog,
+            command.ConnectionSecret,
+            InventoryChange.Now(actor, timeProvider));
         try
         {
             return await db.TrySaveAsync(cancellationToken) ? new DatabaseEdited(db.VersionOf(database)) : new VersionStale();

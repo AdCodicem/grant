@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Grant.IntegrationTests.Audit;
+using Grant.SharedKernel.Auditing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -35,6 +37,16 @@ public sealed class ConnectionCheckEndpointsTests(GrantApiFactory api, TargetDat
         result.GetProperty("outcome").GetString().Should().Be("succeeded");
         result.GetProperty("serverVersion").GetString().Should().StartWith("18.");
         result.GetProperty("checkedAt").GetDateTimeOffset().Should().Be(GrantApiFactory.Now);
+        var record = await api.SingleAuditRecordAsync("inventory.database.connection-checked");
+        record.Category.Should().Be(AuditCategory.Privileged);
+        record.Outcome.Should().Be(AuditOutcome.Succeeded);
+        record.Actor.Value.Should().Be(Admin);
+        AuditApi.TargetsOf(record).Should().Equal($"database:{database[(database.LastIndexOf('/') + 1)..]}");
+        var details = AuditApi.DetailsOf(record);
+        ((string?)details["result"]).Should().Be("succeeded");
+        ((string?)details["serverVersion"]).Should().StartWith("18.");
+        ((string?)details["connectionSecret"]).Should().Be("pg-ok");
+        record.Details.Should().NotContain(targets.PostgreSqlPassword);
     }
 
     [Fact]

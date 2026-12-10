@@ -321,6 +321,80 @@ at every level. A read Grant cannot record is not served: it answers `503`. The
 level in force is recorded as `audit.level.set` when the host starts and
 whenever it changes.
 
+### Recorded actions
+
+Each action has a stable name, `<module>.<resource>.<verb>`, kept in the
+record's `action`, with its category and its targets. Its `details` hold the
+fields listed; no record holds a secret or a credential, only the name of the
+secret that holds one. Grant's own actions (an approval by the policy, a lapse,
+an expiry, a purge) have `grant` as their actor; a call without a session has
+`anonymous`. Both subjects, and `system`, are reserved: the identity provider
+cannot sign them in.
+
+#### Inventory
+
+| Action | Category | Targets | Details |
+| --- | --- | --- | --- |
+| `inventory.environment.defined` | `change` | environment | `name`, `kind` |
+| `inventory.environment.reclassified` | `change` | environment | `name`, `previousKind`, `kind` |
+| `inventory.database.registered` | `change` | database, environment | `databaseId`, `name`, `engine`, `environment`, `environmentKind`, `hosting`, `host`, `port`, `catalog`, `connectionSecret`, `ownerUsers`, `ownerGroups`, `profiles` |
+| `inventory.database.edited` | `change` | database, environments | `databaseId`, `environment`, `previousEnvironment` when it moved, and each changed field among `name`, `hosting`, `host`, `port`, `catalog`, `connectionSecret` as `{ "previous", "current" }` |
+| `inventory.database.moved` | `change` | database, both environments | `databaseId`, `previousEnvironment`, `previousKind`, `environment`, `kind` |
+| `inventory.database.owners-changed` | `change` | database, environment | `databaseId`, `environment`, `previousOwnerUsers`, `previousOwnerGroups`, `ownerUsers`, `ownerGroups` |
+| `inventory.database.profiles-changed` | `change` | database, environment | `databaseId`, `environment`, `previousProfiles`, `profiles` |
+| `inventory.database.retired` | `change` | database, environment | `databaseId`, `name`, `environment` |
+| `inventory.database.connection-checked` | `privileged` | database | `databaseId`, `engine`, `host`, `port`, `catalog`, `connectionSecret`, `result` (the check's outcome), `serverVersion`; `succeeded`, or `failed` for any other result |
+
+A change that changes nothing (the same kind, the same owners) and a change
+that is refused (`400`, `409`, `412`, `428`) record nothing.
+
+#### Access
+
+Every request and grant action is in the `change` category, concerns the
+request (`request`, its identifier) and its database (`database`), and holds
+in its details the request as it stands after the action: `requestId`,
+`databaseId`, `requester`, `profile`, `duration`, `requestedStart`,
+`grantStart`, `grantEnd`, `approvalsRequired`, `approvalsReceived`, the
+`policy` applied at submission (`approvals`, `maxDuration`, `autoApproval`) and
+its `policySource` (`database` or `environment-kind`).
+
+| Action | Category | Targets | Actor | Reason | Details besides the above |
+| --- | --- | --- | --- | --- | --- |
+| `access.kind-policy.changed` | `change` | `environment-kind` | The administrator | | `kind`, `policy` (the new one) |
+| `access.database-policy.changed` | `change` | `database` | The owner or administrator | | `databaseId`, `policy` (the new one), `replaced` (whether it replaced the database's own) |
+| `access.database-policy.removed` | `change` | `database` | The owner or administrator | | `databaseId`, `policy` (the one removed) |
+| `access.request.submitted` | `change` | `request`, `database` | The requester | The request's reason | |
+| `access.request.approved` | `change` | `request`, `database` | The owner, or `grant` for the policy | The owner's comment | `byPolicy`, `granted` (whether it made the request a grant) |
+| `access.request.refused` | `change` | `request`, `database` | The owner | The owner's comment | |
+| `access.request.cancelled` | `change` | `request`, `database` | The requester | | |
+| `access.request.lapsed` | `change` | `request`, `database` | `grant` | | |
+| `access.grant.expired` | `change` | `request`, `database` | `grant` | | |
+| `access.grant.relinquished` | `change` | `request`, `database` | The requester | | |
+| `access.grant.revoked` | `change` | `request`, `database` | The owner or administrator | The revocation's reason | |
+
+A grant's start is not an action of its own: a scheduled grant starts at
+`grantStart`, recorded with its approval, and reads active from then on.
+
+#### Security
+
+These actions carry the reason in the record's `reason`.
+
+| Action | Category | Outcome | Reason | Details |
+| --- | --- | --- | --- | --- |
+| `security.session.signed-in` | `security` | `succeeded` | | |
+| `security.session.sign-in-failed` | `security` | `refused` | The provider's error, or a reserved subject | |
+| `security.session.signed-out` | `security` | `succeeded` | | |
+| `security.session.ended` | `security` | `refused` | Why the session could not be refreshed | |
+| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `path`, `status` (`401`, `403`, `400`) |
+
+#### Audit
+
+| Action | Category | Actor | Details |
+| --- | --- | --- | --- |
+| `audit.records.purged` | `change` | `grant` | `purged`, `throughSequence`, `recordedBefore` |
+| `audit.level.set` | `change` | `grant` | `level`, when the host starts and whenever it changes |
+| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status` |
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |

@@ -1,19 +1,23 @@
+using Grant.Access.Contracts;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 
 namespace Grant.Access.Domain;
 
 /// <summary>
 /// A request for access to a database, and the grant it becomes once approved. Its policy is fixed
 /// at submission. Lapse and expiry are derived from the clock on every read; the sweep only records
-/// them, so a request past its deadline never reads as pending or active.
+/// them, so a request past its deadline never reads as pending or active. Each step it records
+/// raises its integration event, with the request as it stands after the step.
 /// </summary>
-public sealed class AccessRequest : IAuditable
+public sealed class AccessRequest : IAuditable, IPublishesEvents
 {
     /// <summary>How far ahead a request may schedule its start.</summary>
     public static readonly TimeSpan LongestScheduleAhead = TimeSpan.FromDays(30);
 
     private readonly List<RequestEvent> _history = [];
+    private readonly PendingEvents _events = new();
 
     /// <summary>For EF Core.</summary>
     private AccessRequest()
@@ -187,8 +191,8 @@ public sealed class AccessRequest : IAuditable
         request.Record(RequestEventKind.Submitted, requester, now, comment: null);
         if (policy.ApprovesAlone(profile, duration))
         {
-            request.Record(RequestEventKind.ApprovedByPolicy, actor: null, now, comment: null);
             request.Grant(now);
+            request.Record(RequestEventKind.ApprovedByPolicy, actor: null, now, comment: null);
         }
 
         return request;
@@ -230,11 +234,12 @@ public sealed class AccessRequest : IAuditable
         }
 
         ApprovalsReceived++;
-        Record(RequestEventKind.Approved, approver, now, comment);
         if (ApprovalsReceived >= RequiredApprovals.Value)
         {
             Grant(now);
         }
+
+        Record(RequestEventKind.Approved, approver, now, comment);
     }
 
     /// <summary>Refuses it: one refusal is enough.</summary>
@@ -341,6 +346,54 @@ public sealed class AccessRequest : IAuditable
         }
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<IntegrationEvent> DequeueEvents() => _events.Dequeue();
+
+    // Recorded once its state changed, so that the event describes the request after the step.
     private void Record(RequestEventKind kind, UserId? actor, DateTimeOffset at, DecisionComment? comment)
-        => _history.Add(new RequestEvent(Id, _history.Count + 1, kind, actor, at, comment));
+    {
+        var step = new RequestEvent(Id, _history.Count + 1, kind, actor, at, comment);
+        _history.Add(step);
+        _events.Raise(IntegrationEventOf(step, kind == RequestEventKind.Submitted ? Reason.Value : comment?.Value));
+    }
+
+    private AccessRequestEvent IntegrationEventOf(RequestEvent step, string? said)
+    {
+        var (id, actor, at) = (step.Id, step.Actor ?? UserId.System, step.At);
+        AccessRequestEvent raised = step.Kind switch
+        {
+            RequestEventKind.Submitted => new RequestSubmitted { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Approved or RequestEventKind.ApprovedByPolicy => new RequestApproved
+            {
+                Id = id,
+                Actor = actor,
+                OccurredAt = at,
+                ByPolicy = step.Kind == RequestEventKind.ApprovedByPolicy,
+                Granted = Status == RequestStatus.Approved,
+            },
+            RequestEventKind.Refused => new RequestRefused { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Cancelled => new RequestCancelled { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Lapsed => new RequestLapsed { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Expired => new GrantExpired { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Relinquished => new GrantRelinquished { Id = id, Actor = actor, OccurredAt = at },
+            RequestEventKind.Revoked => new GrantRevoked { Id = id, Actor = actor, OccurredAt = at },
+            _ => throw new ArgumentOutOfRangeException(nameof(step), step.Kind, "Unknown request event."),
+        };
+        return raised with
+        {
+            RequestId = Id.Value,
+            DatabaseId = DatabaseId,
+            Requester = Requester,
+            Profile = Profile,
+            Duration = Duration.Value,
+            RequestedStart = RequestedStart,
+            GrantStart = GrantStart,
+            GrantEnd = GrantEnd,
+            ApprovalsRequired = RequiredApprovals.Value,
+            ApprovalsReceived = ApprovalsReceived,
+            Policy = Policy.ToTerms(),
+            PolicySource = PolicySource == PolicySource.Database ? "database" : "environment-kind",
+            Comment = said,
+        };
+    }
 }

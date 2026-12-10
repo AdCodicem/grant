@@ -349,7 +349,8 @@ recorded once answered, as `<module>.api.read` in the `read` category, with
 `details` `{ "method", "route", "path", "query", "status" }` and, for one
 database or one request, its target. The audit trail's own reads are recorded
 at every level. A read refused `401` or `403` is not recorded as a read but as
-`security.call.refused`, at every level, so a refused call leaves one record.
+`security.call.refused`, at every level, so a refused call leaves one record
+(or, from a client that is not signed in, counts in one: see Security below).
 A read Grant cannot record is not served: it answers `503`. The
 level in force is recorded as `audit.level.set` when the host starts and
 whenever it changes.
@@ -475,9 +476,9 @@ These actions carry the reason in the record's `reason`.
 | `security.session.sign-in-failed` | `security` | `refused` | The provider's error, cut to 2000 characters, or a reserved subject | |
 | `security.session.signed-out` | `security` | `succeeded` | | |
 | `security.session.ended` | `security` | `refused` | Why the session could not be refreshed | |
-| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `route`, `path`, `status` (`401`, `403`, `400`) |
+| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, `no anti-forgery header`, or `too many calls` | `method`, `route`, `path`, `status` (`401`, `403`, `400`, `429`); counted ones (`401` without a session, `429`) also `count`, `lastAt`, and `otherSources` when they stand for many addresses |
 
-Every `401` and `403` an `/api` call answers is recorded once as
+Every `401` and `403` an `/api` call answers is recorded as
 `security.call.refused`, at every level and whatever refused it: the
 authorization middleware (no session, no role) or the endpoint itself (deciding
 one's own request, changing the policy of a database one does not own, listing
@@ -485,6 +486,20 @@ retired databases without the role). A refused read is recorded this way and
 not as `<module>.api.read`. A `404`, Grant's answer for what the caller may not
 see, is not a refusal. A reason longer than 2000 characters is cut. A security
 event Grant cannot record is not served: the call answers `503`.
+
+A signed-in user's refusal is recorded once per call. Calls from clients that
+are not signed in are counted instead, since anyone can repeat them at will:
+the `401`s, and the `429`s of the rate limiter (`RateLimiting:Anonymous`, see
+the deployment guide), which limits those clients per address on `/api`, `/bff`
+and the OpenID Connect callbacks. Each replica records, every
+`Audit:CountInterval` (a minute by default) and when it stops, one record per
+client address and reason: the first call of the interval, its time as the
+record's, with `count` the number of calls and `lastAt` the time of the last.
+Past 10,000 addresses in one interval, the others share one record per reason,
+without a client address and with `otherSources` set. A counted call is
+answered before it is recorded, so it never answers `503`; counts that cannot
+be written are kept for the next interval, and lost if the replica stops
+before they are written.
 
 #### Audit
 

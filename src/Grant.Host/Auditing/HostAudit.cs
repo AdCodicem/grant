@@ -9,7 +9,9 @@ namespace Grant.Host.Auditing;
 /// <summary>
 /// The security events the host records itself, straight into the audit trail: they change no
 /// module's state, so no outbox carries them. A record that cannot be written fails the call with
-/// <see cref="SecurityEventNotRecordedException"/>, which answers <c>503</c>.
+/// <see cref="SecurityEventNotRecordedException"/>, which answers <c>503</c>. Refusals anyone can
+/// repeat at will (an anonymous <c>401</c>, a <c>429</c>) are counted instead, and written in
+/// aggregate by the audit module.
 /// </summary>
 internal static class HostAudit
 {
@@ -25,8 +27,14 @@ internal static class HostAudit
     /// <summary>A session Grant ended: its refresh refused, its lifetime reached, its subject reserved.</summary>
     public const string SessionEnded = "security.session.ended";
 
-    /// <summary>A call refused: no session, no right, no anti-forgery header.</summary>
+    /// <summary>A call refused: no session, no right, no anti-forgery header, too many calls.</summary>
     public const string CallRefused = "security.call.refused";
+
+    /// <summary>The reason of a call refused to a caller who is not signed in.</summary>
+    public const string NotSignedIn = "not signed in";
+
+    /// <summary>The reason of a call the rate limiter refused.</summary>
+    public const string TooManyCalls = "too many calls";
 
     /// <summary>The key of <see cref="HttpContext.Items"/> that marks a call whose refusal is recorded.</summary>
     private static readonly object RefusalRecorded = new();
@@ -41,17 +49,7 @@ internal static class HostAudit
         string? reason = null,
         JsonObject? details = null)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        var clock = context.RequestServices.GetRequiredService<TimeProvider>();
-        var now = clock.GetUtcNow();
-        subject ??= context.User.FindFirst(BffClaims.Subject)?.Value;
-        var actor = subject is not null && UserId.TryCreate(subject, out var user) ? user : UserId.Anonymous;
-        var entry = new AuditEntry(Guid.CreateVersion7(now), now, actor, action, AuditCategory.Security, outcome)
-        {
-            Reason = reason,
-            Details = details,
-            Source = HttpAuditSourceAccessor.Of(context),
-        };
+        var entry = EntryOf(context, action, outcome, subject, reason, details);
         try
         {
             await context.RequestServices.GetRequiredService<IAuditTrail>().AppendAsync(entry, context.RequestAborted);
@@ -65,6 +63,8 @@ internal static class HostAudit
     /// <summary>
     /// Records the call in <paramref name="context"/> as refused with <paramref name="status"/>
     /// (<c>401</c> or <c>403</c>), once: a call whose refusal is already recorded is not recorded again.
+    /// A <c>401</c> to a caller who is not signed in is counted (<see cref="CountRefusal"/>), not
+    /// appended: anyone can repeat it at will.
     /// </summary>
     public static async ValueTask RecordRefusalAsync(HttpContext context, int status)
     {
@@ -74,8 +74,41 @@ internal static class HostAudit
             return;
         }
 
-        var reason = status == StatusCodes.Status401Unauthorized ? "not signed in" : "not allowed";
+        if (status == StatusCodes.Status401Unauthorized && context.User.Identity?.IsAuthenticated != true)
+        {
+            CountRefusal(context, status, NotSignedIn);
+            return;
+        }
+
+        var reason = status == StatusCodes.Status401Unauthorized ? NotSignedIn : "not allowed";
         await RecordAsync(context, CallRefused, AuditOutcome.Refused, reason: reason, details: CallOf(context, status));
+    }
+
+    /// <summary>
+    /// Counts the call in <paramref name="context"/> as refused with <paramref name="status"/>: the
+    /// audit trail receives one <see cref="CallRefused"/> per client address, reason and interval,
+    /// carrying the number of calls, whatever their number. Touches no database.
+    /// </summary>
+    public static void CountRefusal(HttpContext context, int status, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.RequestServices.GetRequiredService<IAuditCounter>()
+            .Count(EntryOf(context, CallRefused, AuditOutcome.Refused, subject: null, reason, CallOf(context, status)));
+    }
+
+    private static AuditEntry EntryOf(HttpContext context, string action, AuditOutcome outcome, string? subject, string? reason, JsonObject? details)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var clock = context.RequestServices.GetRequiredService<TimeProvider>();
+        var now = clock.GetUtcNow();
+        subject ??= context.User.FindFirst(BffClaims.Subject)?.Value;
+        var actor = subject is not null && UserId.TryCreate(subject, out var user) ? user : UserId.Anonymous;
+        return new AuditEntry(Guid.CreateVersion7(now), now, actor, action, AuditCategory.Security, outcome)
+        {
+            Reason = reason,
+            Details = details,
+            Source = HttpAuditSourceAccessor.Of(context),
+        };
     }
 
     /// <summary>The method, route and path of a call, for a refused call's details.</summary>

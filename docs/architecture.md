@@ -123,7 +123,12 @@ tests/
   `RefusedCallFilter` on the `/api` group records it once as
   `security.call.refused`, as `AuditingAuthorizationResultHandler` does for the
   authorization middleware's refusals; the reads filter leaves refused reads
-  to them. What the caller may not see is a `404`, not a refusal.
+  to them. What the caller may not see is a `404`, not a refusal. A `401` to
+  a caller who is not signed in, and the rate limiter's `429`, are counted
+  (`HostAudit.CountRefusal`, `IAuditCounter`) rather than appended: the
+  Audit module's `AuditCounter` writes one record per address and reason per
+  interval. Anything else anyone can repeat without signing in is counted
+  too, or appended only behind the rate limiter, as a failed sign-in is.
 
 ## Conventions
 

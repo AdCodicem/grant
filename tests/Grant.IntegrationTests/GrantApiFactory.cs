@@ -1,5 +1,6 @@
 using System.Globalization;
 using Grant.Access.Features.Notifications;
+using Grant.Audit.Features.CountEntries;
 using Grant.IntegrationTests.Access;
 using Grant.IntegrationTests.Identity;
 using Grant.SharedKernel.Messaging;
@@ -137,6 +138,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             await reset.ExecuteNonQueryAsync();
         }
 
+        Services.GetRequiredService<AuditCounter>().Clear();
         // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
         Clock.AdjustTime(Now);
         Provider.Reset();
@@ -174,6 +176,11 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         // Tests relay the outboxes and purge the audit trail themselves, when they choose.
         builder.UseSetting("Outbox:RelayEnabled", "false");
         builder.UseSetting("Audit:PurgeEnabled", "false");
+        // Tests write the counted refusals themselves (AuditApi.AuditRecordsAsync does).
+        builder.UseSetting("Audit:CountFlushEnabled", "false");
+        // Every call of the test server without a remote address header shares one partition:
+        // lowering the limit is the rate limiting tests' business.
+        builder.UseSetting("RateLimiting:Anonymous:PermitLimit", "1000000");
         builder.UseSetting("Notifications:BaseUrl", BaseUrl);
         builder.UseSetting("Notifications:Email:Host", "127.0.0.1");
         builder.UseSetting("Notifications:Email:Port", Smtp.Port.ToString(CultureInfo.InvariantCulture));

@@ -25,7 +25,7 @@ Indicative size: **S** ≈ one session, **M** ≈ two or three, **L** ≈ a hand
 | M00 | Market study | M | — | done |
 | M01 | Database inventory | M | M00 | done |
 | M02 | Access requests and approvals | L | M01 | done |
-| M03 | Audit trail | M | M02 | to do |
+| M03 | Audit trail | L | M02 | in progress |
 | M04 | Short-lived database accounts | L | M02, M03 | to do |
 | M05 | Statement audit from the engines | M | M04 | to do |
 | M06 | Break-glass access | S | M04 | to do |
@@ -76,6 +76,7 @@ people hear of every decision and rule change that affects them.
 **Goal**: every decision and every action taken through Grant is recorded,
 append-only and tamper-evident, with its actor, time and reason, kept as long
 as configured, and can be exported for an auditor.
+**Specification**: [M03](milestones/M03.md).
 
 ## M04 — Short-lived database accounts
 

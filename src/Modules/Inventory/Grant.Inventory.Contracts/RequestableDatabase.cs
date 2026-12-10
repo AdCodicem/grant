@@ -47,3 +47,7 @@ public sealed record ListOwnedDatabases(UserId User, IReadOnlyCollection<GroupNa
 /// <summary>Lists the governed databases of environments of <paramref name="Kind"/>, in no particular order.</summary>
 /// <param name="Kind">The environment kind.</param>
 public sealed record ListGovernedDatabasesOfKind(EnvironmentKind Kind) : IQuery<IReadOnlyList<RequestableDatabase>>;
+
+/// <summary>Lists the governed databases of the environment named <paramref name="Environment"/>, in no particular order.</summary>
+/// <param name="Environment">The environment's slug.</param>
+public sealed record ListGovernedDatabasesInEnvironment(string Environment) : IQuery<IReadOnlyList<RequestableDatabase>>;

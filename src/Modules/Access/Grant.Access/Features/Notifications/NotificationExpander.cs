@@ -86,19 +86,21 @@ public sealed class NotificationExpander(AccessDbContext db, ISender sender, IOp
     {
         var notification = facts.Notification;
         IReadOnlyList<RequestableDatabase> databases;
-        if (notification.EnvironmentKind is { } kind)
+        if (notification is { Cause: PolicyChangeCause.EnvironmentReclassified, Environment: { } environment })
         {
-            var ofKind = await sender.Send(new ListGovernedDatabasesOfKind(kind), cancellationToken);
-            DatabaseId[] candidates = [.. ofKind.Select(database => database.Id)];
-            var ownPolicies = await db.DatabasePolicies.AsNoTracking()
-                .Where(policy => candidates.Contains(policy.DatabaseId))
-                .Select(policy => policy.DatabaseId)
-                .ToListAsync(cancellationToken);
-            databases = [.. ofKind.Where(database => !ownPolicies.Contains(database.Id))];
+            databases = await FollowingTheirKindAsync(await sender.Send(new ListGovernedDatabasesInEnvironment(environment), cancellationToken), cancellationToken);
+        }
+        else if (notification.DatabaseId is not null)
+        {
+            databases = facts.Database is { IsRetired: false } database ? [database] : [];
+        }
+        else if (notification.EnvironmentKind is { } kind)
+        {
+            databases = await FollowingTheirKindAsync(await sender.Send(new ListGovernedDatabasesOfKind(kind), cancellationToken), cancellationToken);
         }
         else
         {
-            databases = facts.Database is { IsRetired: false } database ? [database] : [];
+            databases = [];
         }
 
         if (databases.Count == 0)
@@ -115,6 +117,17 @@ public sealed class NotificationExpander(AccessDbContext db, ISender sender, IOp
             .Distinct()
             .ToListAsync(cancellationToken);
         return [.. await OwnersAsync(databases, cancellationToken), .. await PeopleAsync(requesters, cancellationToken)];
+    }
+
+    /// <summary>The databases among <paramref name="candidates"/> without a policy of their own.</summary>
+    private async Task<IReadOnlyList<RequestableDatabase>> FollowingTheirKindAsync(IReadOnlyList<RequestableDatabase> candidates, CancellationToken cancellationToken)
+    {
+        DatabaseId[] ids = [.. candidates.Select(database => database.Id)];
+        var ownPolicies = await db.DatabasePolicies.AsNoTracking()
+            .Where(policy => ids.Contains(policy.DatabaseId))
+            .Select(policy => policy.DatabaseId)
+            .ToListAsync(cancellationToken);
+        return [.. candidates.Where(database => !ownPolicies.Contains(database.Id))];
     }
 
     /// <summary>The owners of <paramref name="databases"/>: the users they name, and the people seen lately in the groups they name.</summary>

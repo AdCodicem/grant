@@ -47,10 +47,24 @@ pnpm --dir src/web run typecheck
 pnpm --dir src/web run test
 pnpm --dir src/web run build
 pnpm --dir src/web run test:e2e
+pnpm --dir src/web run test:e2e:host   # needs Docker and the .NET SDK
 
 # Container image
 docker build --tag grant:dev .
 ```
+
+The end-to-end tests run twice. `test:e2e` runs `src/web/e2e` against
+`e2e/fake-host.ts`, an in-memory host behind Playwright's routes: fast, and
+able to stage any state. `test:e2e:host` runs the access journeys of
+`src/web/e2e-host` against the real `Grant.Host`: its global setup
+(`e2e-host/stack.ts`) starts PostgreSQL in a container, migrates it with
+`Grant.MigrationService`, starts a fake OpenID Connect provider
+(`e2e-host/identity-provider.ts`, which signs in whoever the test names, no
+password) and the host with `dotnet run`, then stops them all. The host's and
+the migrations' output lands in `src/web/e2e-host/logs/`. It uses the ports
+4183, 5291 and 5292, apart from the Aspire stack's. When the fake host and the
+real one disagree, fix the fake host (and the SPA if it followed the fake), not
+the test against the host.
 
 ## Pull request titles: Conventional Commits
 

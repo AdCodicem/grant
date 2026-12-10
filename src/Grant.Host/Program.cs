@@ -22,6 +22,7 @@ builder.AddNpgsqlDataSource("grantdb");
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+builder.Services.AddSingleton<IAuditSourceAccessor, HttpAuditSourceAccessor>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<AuditInterceptor>();
 // Grant's privileged credentials for the governed servers, from configuration until M10.
@@ -42,6 +43,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddOpenApi(options => options.AddValueObjects());
 
 builder.AddBffAuthentication();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, Grant.Host.Auditing.AuditingAuthorizationResultHandler>();
 builder.Services.AddAuthorizationBuilder()
     // Deny by default: every endpoint needs a signed-in user unless it says otherwise.
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

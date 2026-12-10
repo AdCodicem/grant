@@ -28,12 +28,6 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset OccurredAt, UserId Actor
     public AuditSource? Source { get; init; }
 }
 
-/// <summary>Where a call came from.</summary>
-/// <param name="ClientAddress">The client's IP address, as the host saw it.</param>
-/// <param name="UserAgent">The client's user agent.</param>
-/// <param name="TraceId">The call's W3C trace identifier.</param>
-public sealed record AuditSource(string? ClientAddress, string? UserAgent, string? TraceId);
-
 /// <summary>Appends to the audit trail directly, for actions that have no transaction to share.</summary>
 public interface IAuditTrail
 {

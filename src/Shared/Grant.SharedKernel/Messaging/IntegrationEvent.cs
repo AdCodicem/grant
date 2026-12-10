@@ -23,6 +23,12 @@ public abstract record IntegrationEvent
     /// <summary>When it happened.</summary>
     public required DateTimeOffset OccurredAt { get; init; }
 
+    /// <summary>
+    /// Where the call that caused it came from; set by the outbox interceptor when the event is
+    /// written during a call, <see langword="null"/> for Grant's own work.
+    /// </summary>
+    public AuditSource? Source { get; init; }
+
     /// <summary>How the audit trail files it: a change unless the event says otherwise.</summary>
     [JsonIgnore]
     public virtual AuditCategory Category => AuditCategory.Change;

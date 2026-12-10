@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Grant.Host.Auditing;
+using Grant.SharedKernel.Auditing;
 using Microsoft.Extensions.Options;
 
 namespace Grant.Host.Authentication;
@@ -92,6 +94,8 @@ internal static class BffAuthentication
                 options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters)
                     => IsWithinLifetime(notBefore, expires, parameters.ClockSkew, timeProvider.GetUtcNow());
                 options.Events.OnRedirectToIdentityProviderForSignOut = AnswerSignOutLocation;
+                options.Events.OnTokenValidated = RefuseReservedSubject;
+                options.Events.OnRemoteFailure = RecordSignInFailure;
             });
 
         return builder;
@@ -108,9 +112,17 @@ internal static class BffAuthentication
             .AllowAnonymous()
             .WithSummary("Signs the user in with the OpenID Connect provider, then returns to a local URL.");
 
-        bff.MapPost("/logout", () => TypedResults.SignOut(
-                new AuthenticationProperties { RedirectUri = "/" },
-                [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
+        bff.MapPost("/logout", async (HttpContext context) =>
+            {
+                if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    await HostAudit.RecordAsync(context, HostAudit.SignedOut, AuditOutcome.Succeeded);
+                }
+
+                return TypedResults.SignOut(
+                    new AuthenticationProperties { RedirectUri = "/" },
+                    [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]);
+            })
             .AddEndpointFilter<CsrfHeaderFilter>()
             .WithSummary("Ends the session here; answers the provider's end-session URL, for the browser to go to.");
 
@@ -141,6 +153,20 @@ internal static class BffAuthentication
         context.Response.StatusCode = StatusCodes.Status200OK;
         return context.Response.WriteAsJsonAsync(new SignOutLocation(context.ProtocolMessage.CreateLogoutRequestUrl()));
     }
+
+    // A subject only Grant uses would make a user and Grant one actor in the audit trail.
+    private static Task RefuseReservedSubject(TokenValidatedContext context)
+    {
+        if (UserId.IsReserved(context.Principal?.FindFirst(BffClaims.Subject)?.Value))
+        {
+            context.Fail("The provider issued a subject reserved to Grant.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static async Task RecordSignInFailure(RemoteFailureContext context)
+        => await HostAudit.RecordAsync(context.HttpContext, HostAudit.SignInFailed, AuditOutcome.Refused, reason: context.Failure?.Message);
 
     /// <summary>
     /// The lifetime check IdentityModel would make, against <paramref name="now"/>: an expiry is

@@ -58,3 +58,16 @@ public sealed record AuditTarget(string Type, string Id)
     /// <summary>A person, by their subject.</summary>
     public const string Person = "person";
 }
+
+/// <summary>Where a call came from.</summary>
+/// <param name="ClientAddress">The client's IP address, as the host saw it.</param>
+/// <param name="UserAgent">The client's user agent, cut to 500 characters.</param>
+/// <param name="TraceId">The call's W3C trace identifier.</param>
+public sealed record AuditSource(string? ClientAddress, string? UserAgent, string? TraceId);
+
+/// <summary>Where the current call came from; <see langword="null"/> outside a call.</summary>
+public interface IAuditSourceAccessor
+{
+    /// <summary>The current call's source, if any.</summary>
+    AuditSource? Current { get; }
+}

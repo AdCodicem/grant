@@ -1,3 +1,6 @@
+using Grant.Host.Auditing;
+using Grant.SharedKernel.Auditing;
+
 namespace Grant.Host.Authentication;
 
 /// <summary>
@@ -10,19 +13,24 @@ internal sealed class CsrfHeaderFilter : IEndpointFilter
 {
     public const string HeaderName = "X-CSRF";
 
-    public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var request = context.HttpContext.Request;
-        if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method))
+        if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method)
+            || request.Headers[HeaderName] == "1")
         {
-            return next(context);
+            return await next(context);
         }
 
-        return request.Headers[HeaderName] == "1"
-            ? next(context)
-            : ValueTask.FromResult<object?>(TypedResults.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Missing anti-forgery header",
-                detail: $"State-changing requests must carry the '{HeaderName}: 1' header."));
+        await HostAudit.RecordAsync(
+            context.HttpContext,
+            HostAudit.CallRefused,
+            AuditOutcome.Refused,
+            reason: "no anti-forgery header",
+            details: HostAudit.CallOf(context.HttpContext, StatusCodes.Status400BadRequest));
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Missing anti-forgery header",
+            detail: $"State-changing requests must carry the '{HeaderName}: 1' header.");
     }
 }

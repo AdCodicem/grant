@@ -12,7 +12,9 @@ internal sealed class HttpCurrentActor(IHttpContextAccessor accessor) : ICurrent
     {
         null => UserId.System,
         { User: var user } => user.FindFirst(BffClaims.Subject)?.Value is { } subject
-            ? UserId.Create(subject)
+            ? UserId.IsReserved(subject)
+                ? throw new InvalidOperationException("A session cannot act under a subject reserved to Grant.")
+                : UserId.Create(subject)
             : throw new InvalidOperationException("An anonymous request cannot change audited data."),
     };
 }

@@ -1,3 +1,4 @@
+using Grant.SharedKernel.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -8,7 +9,7 @@ namespace Grant.SharedKernel.Messaging;
 /// transaction of the save, so that no change can forget its events and no event outlives a
 /// change rolled back.
 /// </summary>
-public sealed class OutboxInterceptor(IntegrationEventTypes types) : SaveChangesInterceptor
+public sealed class OutboxInterceptor(IntegrationEventTypes types, IAuditSourceAccessor? callSources = null) : SaveChangesInterceptor
 {
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -40,7 +41,7 @@ public sealed class OutboxInterceptor(IntegrationEventTypes types) : SaveChanges
         {
             foreach (var integrationEvent in source.DequeueEvents())
             {
-                context.Add(OutboxMessage.Of(integrationEvent, types));
+                context.Add(OutboxMessage.Of(integrationEvent with { Source = integrationEvent.Source ?? callSources?.Current }, types));
             }
         }
     }

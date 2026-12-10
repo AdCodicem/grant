@@ -1,3 +1,4 @@
+using Grant.Access.Contracts;
 using Grant.Inventory.Contracts;
 
 namespace Grant.Access.Domain;
@@ -72,4 +73,8 @@ public sealed record ApprovalPolicy
     /// longest duration, never alone, since no one approves their own request.
     /// </summary>
     public ApprovalPolicy WithoutAutoApproval() => AutoApproval is null ? this : new(Approvals, MaxDuration, autoApproval: null);
+
+    /// <summary>The policy as an integration event carries it.</summary>
+    public PolicyTerms ToTerms()
+        => new(Approvals.Value, MaxDuration.Value, AutoApproval is { } auto ? new AutoApprovalTerms(auto.UpTo, auto.MaxDuration.Value) : null);
 }

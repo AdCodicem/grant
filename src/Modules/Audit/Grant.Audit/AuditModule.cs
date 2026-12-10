@@ -2,6 +2,7 @@ using Grant.Audit.Contracts;
 using Grant.Audit.Features.Chain;
 using Grant.Audit.Features.PurgeRecords;
 using Grant.Audit.Features.RecordEvents;
+using Grant.Audit.Features.RecordReads;
 using Grant.Audit.Features.VerifyIntegrity;
 using Grant.Audit.Persistence;
 using Grant.Inventory.Contracts;
@@ -53,6 +54,8 @@ public static class AuditModule
         services.AddIntegrationEvents();
         services.AddScoped<IIntegrationEventSubscriber<IntegrationEvent>, RecordIntegrationEvents>();
         services.AddHostedService<AuditPurger>();
+        services.AddScoped<AuditReadsFilter>();
+        services.AddHostedService<AuditLevelRecorder>();
         services.AddAuthorizationBuilder()
             .AddPolicy(ReadAllPolicy, policy => policy.RequireRole(InventoryRoles.Administrator));
         return services;

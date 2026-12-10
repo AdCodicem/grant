@@ -313,6 +313,14 @@ otherwise the first sequence number that breaks, a record altered or the gap a
 removed one left. The database refuses every update, truncate and delete of the
 records, but the purge's.
 
+At the `Reads` level (`Audit:Level`, the default), every `GET` of the API is
+recorded once answered, as `<module>.api.read` in the `read` category, with
+`details` `{ "method", "route", "path", "query", "status" }` and, for one
+database or one request, its target. The audit trail's own reads are recorded
+at every level. A read Grant cannot record is not served: it answers `503`. The
+level in force is recorded as `audit.level.set` when the host starts and
+whenever it changes.
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |

@@ -43,6 +43,7 @@ an account that may change the schema, then start the image with:
 | `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |
 | `Notifications__MaxAttempts` | How many attempts a message gets before it is given up, from 1 to 30; default `10` (about 18 hours) |
 | `Notifications__Retention` | How long a notification is kept once sent, from `1.00:00:00` to `365.00:00:00`; default `7.00:00:00` |
+| `Audit__Level` | `Changes` to record changes and security events only, `Reads` to record every read of the API too; default `Reads`. The audit trail's own reads are recorded at both levels |
 | `Audit__Retention` | How long an audit record is kept, from `90.00:00:00` to `36500.00:00:00`; default `396.00:00:00` (13 months, PCI DSS asks 12) |
 | `Audit__PurgeEnabled` | `false` to stop this replica from purging the records past retention; default `true`. Several replicas may purge together |
 | `Audit__PurgeInterval` | How often the purge runs, from `00:01:00` to `7.00:00:00`; default `1.00:00:00` |

@@ -262,6 +262,55 @@ jobs:
           path: src/web/playwright-report/
           retention-days: 14
 
+  # The SPA's access journeys against the real host (src/web/e2e-host): the
+  # global setup starts PostgreSQL in Docker, migrates it, starts a fake OpenID
+  # Connect provider and Grant.Host. Catches drift between e2e/fake-host.ts and
+  # the host.
+  react-e2e-host:
+    name: react e2e (real host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: src/web/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - name: Build the host and the migrations
+        working-directory: .
+        run: |
+          dotnet build src/Grant.Host
+          dotnet build src/Grant.MigrationService
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests against the host
+        run: pnpm run test:e2e:host
+      - name: Keep the report and the host's logs
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report-host
+          path: |
+            src/web/playwright-report-host/
+            src/web/e2e-host/logs/
+          retention-days: 14
+
   # --- Container image --------------------------------------------------------
   # The Dockerfile is third-party code in practice: it runs with a read-only
   # token, and the scan reads the archive it wrote. container.yml scans again
@@ -453,6 +502,7 @@ jobs:
       - react-test
       - react-build
       - react-e2e
+      - react-e2e-host
       - container-build
       - container-scan
       - docs-build

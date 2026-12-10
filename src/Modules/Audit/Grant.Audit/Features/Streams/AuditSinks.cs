@@ -67,7 +67,7 @@ public sealed class WebhookAuditSink(IHttpClientFactory clients, IOptions<AuditS
     {
         public async Task SendAsync(AuditRecord record, CancellationToken cancellationToken)
         {
-            var body = Encoding.UTF8.GetString(AuditStreamPayload.Serialize(record));
+            var body = Encoding.UTF8.GetString(AuditStreamPayload.WebhookBody(record));
             using var request = StandardWebhooks.CreateRequest(url, secret, record.EventId.ToString("D"), clock.GetUtcNow(), body);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)

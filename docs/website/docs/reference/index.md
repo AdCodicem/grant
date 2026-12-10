@@ -410,9 +410,10 @@ reports `Degraded` while a stream has not sent a record recorded more than
 
 **Webhooks** follow [Standard Webhooks](https://www.standardwebhooks.com/),
 signed as the [notifications](#notifications) are: one `POST` per record, its
-`webhook-id` the record's `eventId`, its body the record's canonical form (above)
-with its `hash` added, serialized canonically. To check the chain, remove
-`hash`, hash the rest, and compare with `hash` and with the next record's
+`webhook-id` the record's `eventId`, its body `{ "type": "audit.record",
+"timestamp", "data" }` as the notifications' are, where `timestamp` is the
+record's `occurredAt` and `data` the record's canonical form (above) with its
+`hash` added. To check the chain, remove `hash` from `data`, hash the rest, and compare with `hash` and with the next record's
 `previousHash`. Any status but `2xx` is a failure.
 
 **Syslog** messages follow RFC 5424, over TLS (RFC 5425) unless the operator
@@ -434,7 +435,7 @@ the record as an [OCSF](https://schema.ocsf.io/) 1.10 event in JSON:
 | `severity_id` | 1 (`Informational`) for `succeeded`, else 2 (`Low`) |
 | `actor.user.uid` | `actor`; `type_id` 3 (`System`) for `grant`, `system` and `anonymous` |
 | `src_endpoint.ip`, `http_request.user_agent` | `clientAddress`, `userAgent` |
-| `raw_data` | The record's canonical form with its `hash`, as the webhook's body |
+| `raw_data` | The record's canonical form with its `hash`, as the webhook's `data` |
 | `user` (Authentication) | The subject who signed in or out |
 | `user`, `privileges`, `resources` (User Access Management) | The `requester`, the `profile`, the database |
 | `entity` (Entity Management) | The first target (`type`, `uid`) and its `name` when the details hold one; for an action without a target, `type` is the action's `<module>.<resource>` |

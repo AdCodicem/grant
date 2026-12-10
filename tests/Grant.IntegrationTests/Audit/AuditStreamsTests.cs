@@ -88,7 +88,9 @@ public sealed partial class AuditStreamsTests(GrantApiFactory api) : IClassFixtu
         });
         for (var index = 0; index < records.Count; index++)
         {
-            var body = JsonNode.Parse(_receiver.Accepted[index].Body)!.AsObject();
+            var message = JsonNode.Parse(_receiver.Accepted[index].Body)!.AsObject();
+            Assert.Equal("audit.record", (string?)message["type"]);
+            var body = message["data"]!.AsObject();
             Assert.Equal(records[index].Hash, (string?)body["hash"]);
             Assert.Equal(records[index].Sequence, (long)body["sequence"]!);
             body.Remove("hash");

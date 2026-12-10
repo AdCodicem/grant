@@ -330,8 +330,13 @@ anchor: the next record follows its hash.
 "anchorHash", "lastSequence", "firstBrokenSequence" }`: whether every record,
 from the anchor on, follows the previous one and carries its own hash, and
 otherwise the first sequence number that breaks, a record altered or the gap a
-removed one left. The database refuses every update, truncate and delete of the
-records, but the purge's.
+removed one left. The database refuses every update and truncate of the
+records, whatever the session, and every delete but the purge's.
+
+A record's `clientAddress` is the address of the connection, or, for a call
+through a reverse proxy the operator listed in `ForwardedHeaders` (see the
+deployment guide), the client's address that proxy forwarded in
+`X-Forwarded-For`; from any other sender the header is ignored.
 
 At the `Reads` level (`Audit:Level`, the default), every `GET` of the API is
 recorded once answered, as `<module>.api.read` in the `read` category, with
@@ -357,10 +362,25 @@ the next page. Each item holds the record's fields as above, with `targets` as
 
 `GET /api/audit/records/export` takes the same filters and `format`: `jsonl`
 (the default) writes one record per line in its canonical form with its
-`hash`, so a reader can recompute every hash and follow the chain offline;
-`csv` writes RFC 4180 with a header row, `targets` and `details` as JSON, and
-an apostrophe before any field a spreadsheet would read as a formula. Both
-stream oldest first.
+`hash`, so a reader can recompute every hash offline; `csv` writes RFC 4180
+with a header row, `targets` and `details` as JSON, and an apostrophe before
+any field a spreadsheet would read as a formula. Both stream oldest first.
+
+What an export lets a reader check depends on its filters:
+
+- **An unfiltered export, or one filtered by period only** (`from`, `to`), read
+  by someone who sees every record (an auditor or an inventory administrator),
+  holds a contiguous run of the chain, and can be checked as a chain: each
+  record's `hash` is the SHA-256 of its canonical form without `hash`, and each
+  record's `previousHash` is the previous record's `hash`. The first record's
+  `previousHash` is the hash of the record just before the run, or, for an
+  export from the oldest record kept, the anchor's: the genesis (64 zeros), or
+  the last record the retention purge deleted. No export states the anchor:
+  read it from `GET /api/audit/integrity` (`anchorSequence`, `anchorHash`).
+- **An export filtered by actor, database, action, category or outcome, or
+  narrowed by the reader's scope** (an owner's databases, a user's own
+  actions), has gaps: each record's own `hash` can be checked, record by
+  record, but not the links between them.
 
 ### Recorded actions
 
@@ -451,7 +471,8 @@ These actions carry the reason in the record's `reason`.
 
 Two streams copy every record to a SIEM, each off until the operator configures
 it (`Audit:Streams:*`, see the deployment guide). Each sends the records in
-sequence order, at least once, from the oldest still kept, and keeps its own
+sequence order from the oldest still kept, the webhook stream at least once,
+the Syslog stream without that guarantee (below), and keeps its own
 cursor, the sequence number it sent last, in `audit.stream_cursors`: a receiver
 that is down delays only its own stream, which resumes with the record that
 failed. One replica at a time sends a stream. A receiver drops duplicates by
@@ -466,10 +487,19 @@ signed as the [notifications](#notifications) are: one `POST` per record, its
 "timestamp", "data" }` as the notifications' are, where `timestamp` is the
 record's `occurredAt` and `data` the record's canonical form (above) with its
 `hash` added. To check the chain, remove `hash` from `data`, hash the rest, and compare with `hash` and with the next record's
-`previousHash`. Any status but `2xx` is a failure.
+`previousHash`. Any status but `2xx` is a failure. A record counts as sent once
+the endpoint answers `2xx`, so the webhook stream delivers every record at
+least once.
 
 **Syslog** messages follow RFC 5424, over TLS (RFC 5425) unless the operator
-chose plain TCP, framed by octet counting (`MSG-LEN SP SYSLOG-MSG`). The header
+chose plain TCP, framed by octet counting (`MSG-LEN SP SYSLOG-MSG`). Syslog has
+no acknowledgment: a record counts as sent once written to the connection,
+which only means the operating system took it, and the cursor moves past it.
+Records written to a connection that the collector then drops, or that it had
+not read when it failed, can be lost from the SIEM's copy, up to a whole run
+(`Audit:Streams:BatchSize`); they stay in Grant's trail, and the gap shows in
+`metadata.sequence`. A failure to connect or to write is retried as the
+webhook's is. The header
 is `<PRI>1 TIMESTAMP HOSTNAME grant - MSGID -`: the facility is 13 (log audit),
 the severity 6 (informational) for a `succeeded` record and 5 (notice)
 otherwise, `TIMESTAMP` the record's `occurredAt`, `MSGID` the OCSF class's

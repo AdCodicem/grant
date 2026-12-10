@@ -4,6 +4,7 @@ using Grant.Access;
 using Grant.Audit;
 using Grant.Credentials;
 using Grant.Host.Authentication;
+using Grant.Host.Networking;
 using Grant.Identity;
 using Grant.Inventory;
 using Grant.SharedKernel.Auditing;
@@ -20,6 +21,8 @@ builder.AddServiceDefaults();
 builder.AddNpgsqlDataSource("grantdb");
 
 builder.Services.AddSingleton(TimeProvider.System);
+// The client's address and scheme from the trusted reverse proxies only, none unless configured.
+builder.Services.AddTrustedProxies();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 builder.Services.AddSingleton<IAuditSourceAccessor, HttpAuditSourceAccessor>();
@@ -57,6 +60,8 @@ builder.Services
 
 var app = builder.Build();
 
+// First: everything after it, the audit's client address included, sees the client's view.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())

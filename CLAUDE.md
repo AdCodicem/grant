@@ -25,6 +25,7 @@ dotnet test --configuration Release        # integration tests need Docker; they
 dotnet tool restore && dotnet ef migrations has-pending-model-changes --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
 dotnet ef migrations has-pending-model-changes --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
 dotnet ef migrations has-pending-model-changes --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
+dotnet ef migrations has-pending-model-changes --project src/Modules/Audit/Grant.Audit --startup-project src/Modules/Audit/Grant.Audit
 
 # React front end (CI: react-*), from src/web
 pnpm install --frozen-lockfile

@@ -3,6 +3,7 @@ using Grant.Access.Domain;
 using Grant.Identity.Contracts;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Grant.Access.Persistence;
@@ -45,5 +46,6 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AccessDbContext).Assembly);
+        modelBuilder.AddOutbox();
     }
 }

@@ -94,9 +94,18 @@ tests/
   depend on; its projects copied in the `Dockerfile`, and, once it has
   migrations, its `has-pending-model-changes` check in `ci.yml` and its
   migrations bundle in `preview.yml` and `release.yml`.
-- **Cross-module behavior**: through the other module's `Contracts` (a query it
-  answers, a message it publishes); decide in an ADR (`docs/adr/`) when it
-  introduces messaging or an outbox.
+- **Cross-module behavior**: through the other module's `Contracts`: a query it
+  answers, or an integration event it publishes. An event is a sealed record
+  deriving from `IntegrationEvent`, named by `[IntegrationEvent("<module>.<resource>.<verb>")]`,
+  raised by an aggregate (`IPublishesEvents`) or published with
+  `DbContext.Publish`; the shared `OutboxInterceptor` writes it to the module's
+  `outbox` table in the change's transaction, and the module's relay
+  (`AddOutboxRelay<TContext>`) hands it to every `IIntegrationEventSubscriber<T>`
+  registered for its type or a base type, at least once, so a subscriber drops
+  an event it already handled by its `Id`
+  ([ADR 5](adr/0005-module-outboxes-and-an-in-process-relay.md)). A module that
+  publishes maps the outbox (`modelBuilder.AddOutbox()`) and registers its
+  `Contracts` with `AddIntegrationEvents`.
 
 ## Conventions
 

@@ -16,7 +16,7 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209191008_AccessProfiles";
+    public override string LastMigrationId => "20261210090118_Outbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -162,6 +162,54 @@ partial class InventoryDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"RetiredAt\" IS NULL");
 
                 b.ToTable("databases", "inventory");
+            });
+
+        modelBuilder.Entity("Grant.SharedKernel.Messaging.OutboxMessage", b =>
+            {
+                var position = b.Property<long>("Position")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(position);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("RelayedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Position");
+
+                b.HasIndex("Id")
+                    .IsUnique();
+
+                b.HasIndex("Position")
+                    .HasDatabaseName("IX_outbox_pending_Position")
+                    .HasFilter("\"RelayedAt\" IS NULL");
+
+                b.ToTable("outbox", "inventory");
             });
 
         modelBuilder.Entity("Grant.Inventory.Domain.ManagedDatabase", b =>

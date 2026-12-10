@@ -43,6 +43,11 @@ an account that may change the schema, then start the image with:
 | `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |
 | `Notifications__MaxAttempts` | How many attempts a message gets before it is given up, from 1 to 30; default `10` (about 18 hours) |
 | `Notifications__Retention` | How long a notification is kept once sent, from `1.00:00:00` to `365.00:00:00`; default `7.00:00:00` |
+| `Outbox__RelayEnabled` | `false` to stop this replica from relaying the events that modules publish to each other; default `true`. Several replicas may relay: one at a time relays a module's events, in order |
+| `Outbox__RelayInterval` | How often the relay looks for events, from `00:00:00.100` to `00:01:00`; default `00:00:01` |
+| `Outbox__BatchSize` | How many events one run relays at most, from 1 to 1000; default `100` |
+| `Outbox__StuckAfter` | How long an event may wait before the readiness check (`/health`) reports `Degraded`, from `00:00:10` to `1.00:00:00`; default `00:05:00`. An event is never given up: one that keeps failing holds the events behind it until it passes |
+| `Outbox__Retention` | How long a relayed event is kept, from `01:00:00` to `365.00:00:00`; default `7.00:00:00` |
 
 Set the `ConnectionSecrets__*` values from your platform's secret store, never
 in a file. Grant reads them when an administrator checks a connection, and keeps

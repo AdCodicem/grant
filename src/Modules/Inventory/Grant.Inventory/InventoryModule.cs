@@ -12,6 +12,7 @@ using Grant.Inventory.Features.RegisterDatabase;
 using Grant.Inventory.Features.RetireDatabase;
 using Grant.Inventory.Persistence;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -41,7 +42,8 @@ public static class InventoryModule
     {
         services.AddDbContext<InventoryDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), ConfigureNpgsql)
-            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
+            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>()));
+        services.AddIntegrationEvents(typeof(DatabaseId).Assembly);
         services.AddScoped<IModuleDatabase>(provider =>
             new ModuleDatabase<InventoryDbContext>(provider.GetRequiredService<InventoryDbContext>(), InventoryDbContext.Schema));
         return services;
@@ -54,6 +56,7 @@ public static class InventoryModule
     public static IServiceCollection AddInventoryModule(this IServiceCollection services)
     {
         services.AddInventoryData();
+        services.AddOutboxRelay<InventoryDbContext>(InventoryDbContext.Schema);
         services.AddSingleton<IConnectionChecker, PostgreSqlConnectionChecker>();
         services.AddSingleton<IConnectionChecker, SqlServerConnectionChecker>();
         services.AddAuthorizationBuilder()

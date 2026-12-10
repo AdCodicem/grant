@@ -18,6 +18,7 @@ using Grant.Access.Features.SweepRequests;
 using Grant.Access.Persistence;
 using Grant.Inventory.Contracts;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -53,7 +54,9 @@ public static class AccessModule
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), ConfigureNpgsql)
             .AddInterceptors(
                 provider.GetRequiredService<AuditInterceptor>(),
-                new OutboxInterceptor(provider.GetRequiredService<ICurrentActor>(), provider.GetRequiredService<TimeProvider>())));
+                new NotificationInterceptor(provider.GetRequiredService<ICurrentActor>(), provider.GetRequiredService<TimeProvider>()),
+                provider.GetRequiredService<OutboxInterceptor>()));
+        services.AddIntegrationEvents();
         services.AddScoped<IModuleDatabase>(provider =>
             new ModuleDatabase<AccessDbContext>(provider.GetRequiredService<AccessDbContext>(), AccessDbContext.Schema));
         return services;
@@ -67,6 +70,7 @@ public static class AccessModule
     public static IServiceCollection AddAccessModule(this IServiceCollection services)
     {
         services.AddAccessData();
+        services.AddOutboxRelay<AccessDbContext>(AccessDbContext.Schema);
         services.AddOptions<AccessOptions>()
             .BindConfiguration(AccessOptions.Section)
             .ValidateDataAnnotations()

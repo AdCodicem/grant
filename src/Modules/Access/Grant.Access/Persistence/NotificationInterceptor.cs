@@ -11,7 +11,7 @@ namespace Grant.Access.Persistence;
 /// so no change that people hear of can forget to announce itself. Registered with the context: it
 /// reads the actor of the current request.
 /// </summary>
-internal sealed class OutboxInterceptor(ICurrentActor actor, TimeProvider clock) : SaveChangesInterceptor
+internal sealed class NotificationInterceptor(ICurrentActor actor, TimeProvider clock) : SaveChangesInterceptor
 {
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)

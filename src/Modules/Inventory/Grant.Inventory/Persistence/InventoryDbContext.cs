@@ -2,6 +2,7 @@ using AdCodicem.ValueObjects.EntityFrameworkCore;
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.SharedKernel.Auditing;
+using Grant.SharedKernel.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Grant.Inventory.Persistence;
@@ -31,5 +32,6 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(InventoryDbContext).Assembly);
+        modelBuilder.AddOutbox();
     }
 }

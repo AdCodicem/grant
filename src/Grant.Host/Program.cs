@@ -22,6 +22,7 @@ builder.AddNpgsqlDataSource("grantdb");
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+builder.Services.AddSingleton<IAuditSourceAccessor, HttpAuditSourceAccessor>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<AuditInterceptor>();
 // Grant's privileged credentials for the governed servers, from configuration until M10.

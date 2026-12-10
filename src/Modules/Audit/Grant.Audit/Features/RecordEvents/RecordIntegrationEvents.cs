@@ -13,7 +13,7 @@ namespace Grant.Audit.Features.RecordEvents;
 internal sealed class RecordIntegrationEvents(AuditChain chain, IntegrationEventTypes types) : IIntegrationEventSubscriber<IntegrationEvent>
 {
     /// <summary>The members every event has, kept in the record's own columns rather than its details.</summary>
-    private static readonly string[] CommonMembers = ["id", "actor", "occurredAt", "category", "outcome", "reason", "targets"];
+    private static readonly string[] CommonMembers = ["id", "actor", "occurredAt", "source", "category", "outcome", "reason", "targets"];
 
     public async ValueTask HandleAsync(IntegrationEvent integrationEvent, CancellationToken cancellationToken)
     {
@@ -35,6 +35,9 @@ internal sealed class RecordIntegrationEvents(AuditChain chain, IntegrationEvent
                 Targets = integrationEvent.Targets,
                 Reason = integrationEvent.Reason,
                 Details = details.Count == 0 ? null : details,
+                ClientAddress = integrationEvent.Source?.ClientAddress,
+                UserAgent = integrationEvent.Source?.UserAgent,
+                TraceId = integrationEvent.Source?.TraceId,
             },
             cancellationToken);
     }

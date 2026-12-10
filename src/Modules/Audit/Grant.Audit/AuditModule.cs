@@ -1,6 +1,7 @@
 using Grant.Audit.Contracts;
 using Grant.Audit.Features.Chain;
 using Grant.Audit.Features.PurgeRecords;
+using Grant.Audit.Features.ReadRecords;
 using Grant.Audit.Features.RecordEvents;
 using Grant.Audit.Features.RecordReads;
 using Grant.Audit.Features.Streams;
@@ -26,7 +27,7 @@ namespace Grant.Audit;
 /// </summary>
 public static class AuditModule
 {
-    /// <summary>Who may read the whole trail and check its integrity: inventory administrators.</summary>
+    /// <summary>Who may read the whole trail and check its integrity: auditors and inventory administrators.</summary>
     public const string ReadAllPolicy = "audit.read-all";
 
     /// <summary>Registers the module's data access: its <see cref="AuditDbContext"/> and its schema for the migration service.</summary>
@@ -60,7 +61,7 @@ public static class AuditModule
         services.AddHostedService<AuditLevelRecorder>();
         services.AddAuditStreams();
         services.AddAuthorizationBuilder()
-            .AddPolicy(ReadAllPolicy, policy => policy.RequireRole(InventoryRoles.Administrator));
+            .AddPolicy(ReadAllPolicy, policy => policy.RequireRole(AuditRoles.Auditor, InventoryRoles.Administrator));
         return services;
     }
 
@@ -69,6 +70,7 @@ public static class AuditModule
     {
         var group = api.MapGroup("/audit").WithTags("Audit");
         group.MapVerifyIntegrity();
+        group.MapReadRecords();
         return api;
     }
 

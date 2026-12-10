@@ -116,6 +116,46 @@ public sealed class NotificationTests
         notification.DatabaseId.Should().Be(databaseId);
         notification.EnvironmentKind.Should().BeNull();
         notification.Policy.Should().BeNull();
+        notification.Cause.Should().Be(PolicyChangeCause.Policy);
+    }
+
+    [Fact]
+    public void EnvironmentReclassified_should_keep_the_event_identifier_the_environment_and_the_new_kind_policy()
+    {
+        var eventId = Guid.CreateVersion7(Now);
+        var policy = ApprovalPolicy.DefaultFor(EnvironmentKind.Production);
+
+        var notification = Notification.EnvironmentReclassified(eventId, "staging", EnvironmentKind.NonProduction, EnvironmentKind.Production, policy, Carol, Now);
+
+        notification.Id.Should().Be(eventId);
+        notification.Type.Should().Be(NotificationType.PolicyChanged);
+        notification.Cause.Should().Be(PolicyChangeCause.EnvironmentReclassified);
+        notification.Environment.Should().Be("staging");
+        notification.PreviousEnvironmentKind.Should().Be(EnvironmentKind.NonProduction);
+        notification.EnvironmentKind.Should().Be(EnvironmentKind.Production);
+        notification.DatabaseId.Should().BeNull();
+        notification.Policy.Should().Be(policy);
+        notification.Actor.Should().Be(Carol);
+        notification.OccurredAt.Should().Be(Now);
+    }
+
+    [Fact]
+    public void DatabaseMoved_should_keep_the_event_identifier_both_environments_and_the_new_kind_policy()
+    {
+        var eventId = Guid.CreateVersion7(Now);
+        var databaseId = DatabaseId.New(Now);
+        var policy = ApprovalPolicy.DefaultFor(EnvironmentKind.Production);
+
+        var notification = Notification.DatabaseMoved(eventId, databaseId, "staging", EnvironmentKind.NonProduction, "production", EnvironmentKind.Production, policy, Carol, Now);
+
+        notification.Id.Should().Be(eventId);
+        notification.Cause.Should().Be(PolicyChangeCause.DatabaseMoved);
+        notification.DatabaseId.Should().Be(databaseId);
+        notification.PreviousEnvironment.Should().Be("staging");
+        notification.PreviousEnvironmentKind.Should().Be(EnvironmentKind.NonProduction);
+        notification.Environment.Should().Be("production");
+        notification.EnvironmentKind.Should().Be(EnvironmentKind.Production);
+        notification.Policy.Should().Be(policy);
     }
 }
 

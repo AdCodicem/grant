@@ -26,6 +26,7 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 | Anonymous visitor | Load the SPA's static files, start a sign-in, read `/alive` and `/health` | The host, no session |
 | Signed-in user | Read the inventory, find people who signed in by name or email; request access, cancel a request, relinquish a grant, see their requests and grants | The SPA and `/api`, with the session cookie |
 | Inventory administrator (`grant-inventory-admin` role) | Define environments; register, change and retire databases; check Grant's connection to them, which uses Grant's privileged credential; change the environment kinds' approval policies | `/api/inventory`, `/api/access/policies`, `X-CSRF` header on writes |
+| Auditor (`grant-auditor` role) | Read and export every audit record, check the trail's integrity; change nothing | `/api/audit` |
 | Database owner (a user or group a database names) | Give the database its own approval policy, or remove it | `/api/access/databases/{id}/policy`, `X-CSRF` header on writes |
 | Approver (an owner of the database, by name or group) | Approve or refuse another user's request; revoke a grant | `/api/access/requests`, `/api/access/approvals`, `X-CSRF` header on writes |
 | Operator | Deploy the image, run the migrations bundles, configure the provider, the SMTP server, the webhook endpoint, the audit streams and their secrets | The container platform |

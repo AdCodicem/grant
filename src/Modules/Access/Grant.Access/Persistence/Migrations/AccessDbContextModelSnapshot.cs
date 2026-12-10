@@ -16,7 +16,7 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210090121_Outbox";
+    public override string LastMigrationId => "20261210094137_PolicyChangesFromInventory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -331,12 +331,21 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                     .IsUnicode(false)
                     .HasColumnType("character varying(255)");
 
+                b.Property<string>("Cause")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
                 b.Property<string>("Comment")
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
 
                 b.Property<Guid?>("DatabaseId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("Environment")
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(50)");
 
                 b.Property<string>("EnvironmentKind")
                     .HasMaxLength(20)
@@ -360,6 +369,15 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<TimeSpan?>("PolicyMaxDuration")
                     .HasColumnType("interval");
+
+                b.Property<string>("PreviousEnvironment")
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("PreviousEnvironmentKind")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<Guid?>("RequestId")
                     .HasColumnType("uuid");
@@ -385,6 +403,24 @@ partial class AccessDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_Notification_Policy", "(\"PolicyApprovals\" IS NULL) = (\"PolicyMaxDuration\" IS NULL) AND (\"PolicyAutoApprovalUpTo\" IS NULL) = (\"PolicyAutoApprovalMaxDuration\" IS NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Grant.Access.Domain.ProcessedEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.ToTable("processed_events", "access");
             });
 
         modelBuilder.Entity("Grant.Access.Domain.RequestEvent", b =>

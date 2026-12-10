@@ -126,6 +126,9 @@ redirect URI is `https://<grant>/signin-oidc` and post-logout redirect URI
 `https://<grant>/signout-callback-oidc`, then check that the provider:
 
 - puts the `roles` claim and the groups claim (`GroupsClaim`) in the ID token;
+- defines the roles Grant reads: `grant-inventory-admin` (inventory
+  administrators) and `grant-auditor` (auditors, who read and export the whole
+  audit trail and change nothing);
 - issues a refresh token to Grant (Entra ID only with `offline_access`, set
   through `AdditionalScopes`) and returns a new ID token when Grant refreshes
   the session;
@@ -142,7 +145,9 @@ token endpoint and replaces the user's roles and groups with those of the new ID
 token. A refused or impossible refresh (no refresh token, `invalid_grant`, the
 provider unreachable) ends the session: the next call answers `401` and the SPA
 offers to sign in again. Each sign-in and refresh also records the person's
-subject, name, email and groups in Grant's people directory.
+subject, name, email and groups in Grant's people directory. The directory keeps
+the claims the provider issued last, by the ID token's `iat`, whatever the order
+in which sign-ins and refreshes reach Grant.
 
 ## Register a database
 

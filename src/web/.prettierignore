@@ -7,3 +7,5 @@ pnpm-lock.yaml
 CHANGELOG.md
 playwright-report/
 test-results/
+playwright-report-host/
+test-results-host/

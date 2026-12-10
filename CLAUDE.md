@@ -30,6 +30,7 @@ dotnet ef migrations has-pending-model-changes --project src/Modules/Identity/Gr
 pnpm install --frozen-lockfile
 pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build
 pnpm run test:e2e
+pnpm run test:e2e:host                     # the access journeys against the real host; needs Docker and the .NET SDK
 
 # Documentation site (CI: docs-build), from docs/website
 npm ci --ignore-scripts && npm run typecheck && npm run build

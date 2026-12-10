@@ -377,7 +377,7 @@ These actions carry the reason in the record's `reason`.
 | `security.session.sign-in-failed` | `security` | `refused` | The provider's error, or a reserved subject | |
 | `security.session.signed-out` | `security` | `succeeded` | | |
 | `security.session.ended` | `security` | `refused` | Why the session could not be refreshed | |
-| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or the missing `X-CSRF` header | `method`, `path`, `status` (`401`, `403`, `400`) |
+| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `path`, `status` (`401`, `403`, `400`) |
 
 #### Audit
 

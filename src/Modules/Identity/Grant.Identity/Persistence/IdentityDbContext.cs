@@ -3,6 +3,7 @@ using Grant.Identity.Contracts;
 using Grant.Identity.Domain;
 using Grant.SharedKernel.Auditing;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Grant.SharedKernel.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Grant.Identity.Persistence;
@@ -36,5 +37,6 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityDbContext).Assembly);
+        modelBuilder.AddOutbox();
     }
 }

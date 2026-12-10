@@ -1,4 +1,5 @@
 using Grant.Access;
+using Grant.Audit;
 using Grant.Identity;
 using Grant.Inventory;
 using Grant.MigrationService;
@@ -18,6 +19,7 @@ builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddInventoryData();
 builder.Services.AddAccessData();
 builder.Services.AddIdentityData();
+builder.Services.AddAuditData();
 builder.Services.AddHostedService<MigrationWorker>();
 
 await builder.Build().RunAsync();

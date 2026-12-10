@@ -38,6 +38,7 @@ an interactive reference at `/scalar`.
 | `POST` | `/api/access/requests/{id}/relinquish` | requester | Gives a scheduled or active grant up |
 | `POST` | `/api/access/requests/{id}/revoke` | owner of the database, or `grant-inventory-admin` role | Revokes a scheduled or active grant (`{ "reason": "..." }`, required) |
 | `GET` | `/api/access/approvals` | signed in | Lists the pending requests the caller may decide, oldest first |
+| `GET` | `/api/audit/integrity` | `grant-inventory-admin` role | Checks the audit trail's hash chain |
 | `GET` | `/api/access/databases/{id}/grants` | owner of the database, or `grant-inventory-admin` role | Lists a database's scheduled and active grants |
 | `GET` | `/api/identity/people` | signed in | Finds people who signed in: `?search=` by name, email or subject, repeated `?subject=` by subject |
 
@@ -269,6 +270,48 @@ characters) matches a name or an email that contains the text, or a subject that
 starts with it, case aside, and answers at most 20 people. `?subject=`, repeated
 up to 100 times, resolves those subjects and leaves out the unknown ones. Both
 together search among the subjects; neither answers `400`.
+
+## Audit trail
+
+Grant records each action in `audit.records`, a hash chain: record *n* holds
+the hash of record *n - 1* (`previousHash`), and its own `hash` is the SHA-256,
+in lowercase hexadecimal, of its canonical form. The canonical form is the JSON
+object below, without `hash`, serialized after RFC 8785: no whitespace, members
+sorted by name (UTF-16 code units), strings escaped only where JSON requires,
+numbers as the shortest decimal of their value. Instants are UTC, to the
+microsecond (`2026-12-10T09:30:00.123456Z`); a missing value is `null`.
+
+```json
+{
+  "action": "access.request.approved",
+  "actor": "alice",
+  "category": "change",
+  "clientAddress": null,
+  "details": { "profile": "read" },
+  "eventId": "01938a1e-7a00-7000-8000-000000000001",
+  "occurredAt": "2026-12-10T09:30:00.000000Z",
+  "outcome": "succeeded",
+  "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "reason": "on call",
+  "recordedAt": "2026-12-10T09:30:00.123456Z",
+  "sequence": 1,
+  "targets": [{ "id": "r-1", "type": "request" }],
+  "traceId": null,
+  "userAgent": null
+}
+```
+
+The first record follows the genesis, 64 zeros. Records are numbered from 1
+without a gap. The retention purge (`Audit:Retention`, 396 days unless set)
+deletes the oldest records and keeps the last one deleted as the chain's
+anchor: the next record follows its hash.
+
+`GET /api/audit/integrity` answers `{ "intact", "checked", "anchorSequence",
+"anchorHash", "lastSequence", "firstBrokenSequence" }`: whether every record,
+from the anchor on, follows the previous one and carries its own hash, and
+otherwise the first sequence number that breaks, a record altered or the gap a
+removed one left. The database refuses every update, truncate and delete of the
+records, but the purge's.
 
 ## Session (backend for frontend)
 

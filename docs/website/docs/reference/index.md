@@ -367,6 +367,17 @@ its `policySource` (`database` or `environment-kind`).
 A grant's start is not an action of its own: a scheduled grant starts at
 `grantStart`, recorded with its approval, and reads active from then on.
 
+#### Identity
+
+Recorded at each sign-in and session refresh, with the person as actor and
+`person` (their subject) as target. A change of name or email only is not
+recorded; claims issued before those kept change nothing.
+
+| Action | Category | Details |
+| --- | --- | --- |
+| `identity.person.recorded` | `change` | `subject`, `name`, `email`, `groups` |
+| `identity.person.groups-changed` | `change` | `subject`, `previousGroups`, `groups` |
+
 #### Security
 
 These actions carry the reason in the record's `reason`.

@@ -245,10 +245,12 @@ public sealed partial class AuditStreamsTests(GrantApiFactory api) : IClassFixtu
     public async Task The_background_service_should_send_both_streams_once_they_are_configured()
     {
         await AppendAsync(2);
+        // Read before the replica starts: it records its level once started, maybe after its
+        // first run, and its next run waits on the fixed clock.
+        var records = await RecordsAsync();
         await using var sending = Replica(sendEnabled: true);
         _ = sending.Services;
 
-        var records = await RecordsAsync();
         var frames = await Collector.WaitForAsync(records.Count);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (_receiver.Accepted.Count < records.Count && !timeout.IsCancellationRequested)

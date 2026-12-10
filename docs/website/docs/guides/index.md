@@ -102,6 +102,9 @@ redirect URI is `https://<grant>/signin-oidc` and post-logout redirect URI
 `https://<grant>/signout-callback-oidc`, then check that the provider:
 
 - puts the `roles` claim and the groups claim (`GroupsClaim`) in the ID token;
+- defines the roles Grant reads: `grant-inventory-admin` (inventory
+  administrators) and `grant-auditor` (auditors, who read and export the whole
+  audit trail and change nothing);
 - issues a refresh token to Grant (Entra ID only with `offline_access`, set
   through `AdditionalScopes`) and returns a new ID token when Grant refreshes
   the session;

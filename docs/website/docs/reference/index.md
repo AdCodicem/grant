@@ -38,7 +38,10 @@ an interactive reference at `/scalar`.
 | `POST` | `/api/access/requests/{id}/relinquish` | requester | Gives a scheduled or active grant up |
 | `POST` | `/api/access/requests/{id}/revoke` | owner of the database, or `grant-inventory-admin` role | Revokes a scheduled or active grant (`{ "reason": "..." }`, required) |
 | `GET` | `/api/access/approvals` | signed in | Lists the pending requests the caller may decide, oldest first |
-| `GET` | `/api/audit/integrity` | `grant-inventory-admin` role | Checks the audit trail's hash chain |
+| `GET` | `/api/audit/integrity` | `grant-auditor` or `grant-inventory-admin` role | Checks the audit trail's hash chain |
+| `GET` | `/api/audit/records` | any signed-in user, within their scope | Lists audit records, newest first, filtered and paged |
+| `GET` | `/api/audit/records/{sequence}` | any signed-in user, within their scope | Reads one audit record |
+| `GET` | `/api/audit/records/export` | any signed-in user, within their scope | Exports audit records, oldest first, as JSON Lines or CSV |
 | `GET` | `/api/access/databases/{id}/grants` | owner of the database, or `grant-inventory-admin` role | Lists a database's scheduled and active grants |
 | `GET` | `/api/identity/people` | signed in | Finds people who signed in: `?search=` by name, email or subject, repeated `?subject=` by subject |
 
@@ -320,6 +323,27 @@ database or one request, its target. The audit trail's own reads are recorded
 at every level. A read Grant cannot record is not served: it answers `503`. The
 level in force is recorded as `audit.level.set` when the host starts and
 whenever it changes.
+
+### Reading and exporting
+
+Auditors (`grant-auditor`) and inventory administrators read every record; a
+database's owners read the records that name it among their targets; everyone
+reads the records of their own actions. A record outside the reader's scope
+answers `404`.
+
+`GET /api/audit/records` takes `from` (inclusive) and `to` (exclusive), on
+`occurredAt`, `actor`, `database` (an identifier), `action`, `category`,
+`outcome`, `limit` (1 to 200, 50 unless set) and `before`, and answers
+`{ "items", "nextCursor" }`, newest first: pass `nextCursor` as `before` for
+the next page. Each item holds the record's fields as above, with `targets` as
+`{ "type", "id" }` objects and `details` as an object, plus its `hash`.
+
+`GET /api/audit/records/export` takes the same filters and `format`: `jsonl`
+(the default) writes one record per line in its canonical form with its
+`hash`, so a reader can recompute every hash and follow the chain offline;
+`csv` writes RFC 4180 with a header row, `targets` and `details` as JSON, and
+an apostrophe before any field a spreadsheet would read as a formula. Both
+stream oldest first.
 
 ### Recorded actions
 

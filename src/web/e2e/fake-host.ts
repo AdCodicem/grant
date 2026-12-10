@@ -240,6 +240,18 @@ export async function fakeHost(
   const kindOf = (environment: string) =>
     host.environments.find((item) => item.name === environment)?.kind ??
     "production";
+  const summary = (database: Database) => ({
+    id: database.id,
+    name: database.name,
+    engine: database.engine,
+    environment: database.environment,
+    environmentKind: kindOf(database.environment),
+    hosting: database.hosting,
+    owners: database.owners,
+    profiles: database.profiles,
+    retiredAt: database.retiredAt,
+    version: database.version,
+  });
   const details = (database: Database) => ({
     ...database,
     environmentKind: kindOf(database.environment),
@@ -457,6 +469,20 @@ export async function fakeHost(
     record.grantStart = iso(start);
     record.grantEnd = iso(start + record.minutes * minute);
   };
+  /** The policy that judges `requester`'s request: as the host, no one is approved by a policy
+   * they may change (an owner, an administrator). */
+  const judgedPolicy = (requester: SessionUser, database: Database) => {
+    const policy = policyInForce(database);
+    const mayChange =
+      requester.roles.includes("grant-inventory-admin") ||
+      owns(requester, database);
+    return mayChange ? { ...policy, autoApproval: null } : policy;
+  };
+  const approvesAlone = (policy: Policy, profile: string, minutes: number) =>
+    policy.autoApproval !== null &&
+    profileOrder.indexOf(profile) <=
+      profileOrder.indexOf(policy.autoApproval.upTo) &&
+    minutes <= minutesOf(policy.autoApproval.maxDuration);
   function create(
     requester: SessionUser,
     asked: {
@@ -473,7 +499,7 @@ export async function fakeHost(
     if (database === undefined) {
       throw new Error(`No database ${asked.databaseId}.`);
     }
-    const policy = policyInForce(database);
+    const policy = judgedPolicy(requester, database);
     const at = now();
     const start = asked.start ?? null;
     const record: AccessRecord = {
@@ -510,12 +536,7 @@ export async function fakeHost(
       ],
       version: Number(nextVersion()),
     };
-    const auto = policy.autoApproval;
-    if (
-      auto !== null &&
-      profileOrder.indexOf(asked.profile) <= profileOrder.indexOf(auto.upTo) &&
-      asked.minutes <= minutesOf(auto.maxDuration)
-    ) {
+    if (approvesAlone(policy, asked.profile, asked.minutes)) {
       grant(record, at);
       record.history.push({
         kind: "approved-by-policy",
@@ -720,6 +741,22 @@ export async function fakeHost(
           errors: { duration: ["Too long."] },
         });
       }
+      // As the host: a request the policy does not approve alone needs an owner other than
+      // the requester, and any group may hold one.
+      const policy = judgedPolicy(me, database);
+      const approvers = database.owners.users.filter(
+        (owner) => owner !== me.subject,
+      ).length;
+      if (
+        !approvesAlone(policy, asked.profile, minutes) &&
+        database.owners.groups.length === 0 &&
+        approvers < policy.approvals
+      ) {
+        return json(route, 409, {
+          title: "Database not requestable",
+          detail: "No owner other than you can approve this request.",
+        });
+      }
       const open = host.accessRequests.some(
         (record) =>
           record.databaseId === database.id &&
@@ -854,7 +891,14 @@ export async function fakeHost(
       return json(route, 200, environment, environment.version);
     }
     if (url.pathname === "/api/inventory/databases" && method === "GET") {
+      // As the host: summaries (no endpoint, no audit fields), filtered by status, environment
+      // and kind, by name; only an administrator lists retired databases.
       const retired = url.searchParams.get("status") === "retired";
+      if (retired && !isAdministrator()) {
+        return json(route, 403);
+      }
+      const environment = url.searchParams.get("environment");
+      const kind = url.searchParams.get("kind");
       return json(
         route,
         200,
@@ -865,7 +909,13 @@ export async function fakeHost(
               isAdministrator() ||
               database.owners.users.length + database.owners.groups.length > 0,
           )
-          .map(details),
+          .filter(
+            (database) =>
+              (environment === null || database.environment === environment) &&
+              (kind === null || kindOf(database.environment) === kind),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(summary),
       );
     }
     if (url.pathname === "/api/inventory/databases" && method === "POST") {

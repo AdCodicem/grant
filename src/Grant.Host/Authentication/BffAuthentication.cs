@@ -12,6 +12,7 @@ internal static class BffClaims
     public const string Name = "name";
     public const string Roles = "roles";
     public const string Email = "email";
+    public const string IssuedAt = "iat";
 }
 
 /// <summary>
@@ -76,6 +77,9 @@ internal static class BffAuthentication
                 options.SaveTokens = true;
                 options.MapInboundClaims = false;
                 options.GetClaimsFromUserInfoEndpoint = true;
+                // Kept, unlike the other protocol claims: the people directory orders sign-ins and
+                // refreshes by when the provider issued their claims.
+                options.ClaimActions.Remove(BffClaims.IssuedAt);
                 options.Scope.Clear();
                 foreach (var scope in StandardScopes.Union(oidc.AdditionalScopes, StringComparer.Ordinal))
                 {

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209192129_InitialIdentity";
+    public override string LastMigrationId => "20261210085928_PeopleClaimsIssuedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -35,6 +35,9 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsUnicode(false)
                     .HasColumnType("character varying(255)");
 
+                b.Property<DateTimeOffset>("ClaimsIssuedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Email")
                     .HasMaxLength(254)
                     .HasColumnType("character varying(254)");
@@ -49,6 +52,12 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Name")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)");
+
+                b.Property<uint>("xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("Subject");
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using Grant.Host.Auditing;
 using Grant.Identity.Contracts;
 using Grant.Identity.Features.RecordPerson;
 using Grant.SharedKernel.Auditing;
@@ -38,6 +39,7 @@ internal sealed partial class SessionCookieEvents(
         if (context.Principal is { } principal)
         {
             await RecordPersonAsync(principal, context.HttpContext.RequestAborted);
+            await HostAudit.RecordAsync(context.HttpContext, HostAudit.SignedIn, AuditOutcome.Succeeded, principal.FindFirst(BffClaims.Subject)?.Value);
         }
     }
 
@@ -45,6 +47,12 @@ internal sealed partial class SessionCookieEvents(
     {
         var settings = sessionSettings.Value;
         var now = timeProvider.GetUtcNow();
+        if (UserId.IsReserved(context.Principal?.FindFirst(BffClaims.Subject)?.Value))
+        {
+            await EndAsync(context, "its subject is reserved to Grant");
+            return;
+        }
+
         if (context.Principal is not { } principal
             || !TryRead(context.Properties, StartedAtItem, out var startedAt)
             || !TryRead(context.Properties, RefreshedAtItem, out var refreshedAt))
@@ -96,7 +104,9 @@ internal sealed partial class SessionCookieEvents(
 
     private async Task EndAsync(CookieValidatePrincipalContext context, string reason)
     {
-        LogSessionEnded(context.Principal?.FindFirst(BffClaims.Subject)?.Value, reason);
+        var subject = context.Principal?.FindFirst(BffClaims.Subject)?.Value;
+        LogSessionEnded(subject, reason);
+        await HostAudit.RecordAsync(context.HttpContext, HostAudit.SessionEnded, AuditOutcome.Refused, UserId.IsReserved(subject) ? null : subject, reason);
         context.RejectPrincipal();
         await context.HttpContext.SignOutAsync(context.Scheme.Name);
     }

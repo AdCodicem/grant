@@ -118,6 +118,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             ALTER TABLE audit.records DISABLE TRIGGER USER;
             ALTER TABLE audit.anchor DISABLE TRIGGER USER;
             TRUNCATE audit.records;
+            TRUNCATE audit.stream_cursors;
             UPDATE audit.anchor SET "Sequence" = 0, "Hash" = repeat('0', 64), "PurgedAt" = NULL;
             ALTER TABLE audit.records ENABLE TRIGGER USER;
             ALTER TABLE audit.anchor ENABLE TRIGGER USER;

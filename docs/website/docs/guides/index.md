@@ -118,7 +118,9 @@ token endpoint and replaces the user's roles and groups with those of the new ID
 token. A refused or impossible refresh (no refresh token, `invalid_grant`, the
 provider unreachable) ends the session: the next call answers `401` and the SPA
 offers to sign in again. Each sign-in and refresh also records the person's
-subject, name, email and groups in Grant's people directory.
+subject, name, email and groups in Grant's people directory. The directory keeps
+the claims the provider issued last, by the ID token's `iat`, whatever the order
+in which sign-ins and refreshes reach Grant.
 
 ## Register a database
 

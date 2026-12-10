@@ -1,0 +1,14 @@
+# Vulnerabilities that do not apply to the image, each with its reason and an
+# end date: remove the entry by that date, or as soon as the base image fixes it.
+ignore:
+  # glibc: privilege escalation through OUTPUT_CHARSET in programs run with
+  # AT_SECURE (setuid or setgid). The chiseled runtime image holds no such
+  # program, no shell, and runs Grant as a non-root user, so nothing in it runs
+  # with AT_SECURE. Fixed by Ubuntu in 2.43-2ubuntu2.8; waiting for Microsoft's
+  # aspnet:11.0.1-resolute-chiseled image to ship it. Maintainer's decision,
+  # 2026-12-10. End date: 2027-01-10.
+  - vulnerability: CVE-2026-136270
+    package:
+      name: libc6
+      version: 2.43-2ubuntu2.7
+      type: deb

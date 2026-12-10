@@ -66,6 +66,34 @@ test("a user gets read access outside production at once, by its policy", async 
   await expect(row.getByRole("button", { name: "Relinquish" })).toBeVisible();
 });
 
+test("an owner's request waits for another owner, where the policy would approve it alone", async ({
+  page,
+}) => {
+  const host = await fakeHost(page, owner);
+  const billing = host.databases.find((database) => database.id === billingId);
+  if (billing !== undefined) {
+    billing.owners = { users: ["carol"], groups: ["billing-dba"] };
+  }
+  await page.goto(`/databases/${billingId}`);
+
+  const dialog = await requestAccess(page, {
+    profile: /^Read/,
+    hours: "4",
+    reason: "Monthly report",
+  });
+  await expect(
+    dialog.getByText("This request waits for an owner's approval."),
+  ).toBeVisible();
+  await expect(dialog.getByText(/You may change this policy/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Submit the request" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Read access to Billing (staging)" }),
+  ).toBeVisible();
+  await expect(page.getByText("Pending").first()).toBeVisible();
+  expect(host.accessRequests.at(0)?.policy.autoApproval).toBeNull();
+});
+
 test("an owner approves write access to production, and the grant shows", async ({
   page,
 }) => {

@@ -30,6 +30,8 @@ builder.Services.AddSingleton<IConnectionSecretStore, ConfigurationConnectionSec
 builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
 builder.Services.AddProblemDetails();
+// A security event the audit trail cannot record answers 503, not 500.
+builder.Services.AddExceptionHandler<Grant.Host.Auditing.SecurityEventNotRecordedHandler>();
 builder.Services.AddValueObjectHttpProblemDetails();
 // A refused JSON body reaches the value-object problem details instead of a bare 400.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
@@ -76,6 +78,8 @@ app.MapBffEndpoints();
 var api = app.MapGroup(ModuleEndpoints.ApiPrefix)
     .WithValueObjectProblemDetails()
     .AddEndpointFilter<CsrfHeaderFilter>()
+    // Outside the reads filter: a refused call is recorded once, as security.call.refused.
+    .AddEndpointFilter<Grant.Host.Auditing.RefusedCallFilter>()
     .AddEndpointFilter<Grant.Audit.Features.RecordReads.AuditReadsFilter>();
 api.MapInventoryEndpoints();
 api.MapAccessEndpoints();

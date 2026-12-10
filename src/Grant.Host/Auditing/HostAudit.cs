@@ -2,12 +2,14 @@ using System.Text.Json.Nodes;
 using Grant.Audit.Contracts;
 using Grant.Host.Authentication;
 using Grant.SharedKernel.Auditing;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace Grant.Host.Auditing;
 
 /// <summary>
 /// The security events the host records itself, straight into the audit trail: they change no
-/// module's state, so no outbox carries them. A record that cannot be written fails the call.
+/// module's state, so no outbox carries them. A record that cannot be written fails the call with
+/// <see cref="SecurityEventNotRecordedException"/>, which answers <c>503</c>.
 /// </summary>
 internal static class HostAudit
 {
@@ -26,8 +28,12 @@ internal static class HostAudit
     /// <summary>A call refused: no session, no right, no anti-forgery header.</summary>
     public const string CallRefused = "security.call.refused";
 
+    /// <summary>The key of <see cref="HttpContext.Items"/> that marks a call whose refusal is recorded.</summary>
+    private static readonly object RefusalRecorded = new();
+
     /// <summary>Records <paramref name="action"/> of the call in <paramref name="context"/>.</summary>
-    public static ValueTask RecordAsync(
+    /// <exception cref="SecurityEventNotRecordedException">The record could not be written.</exception>
+    public static async ValueTask RecordAsync(
         HttpContext context,
         string action,
         AuditOutcome outcome,
@@ -46,13 +52,37 @@ internal static class HostAudit
             Details = details,
             Source = HttpAuditSourceAccessor.Of(context),
         };
-        return context.RequestServices.GetRequiredService<IAuditTrail>().AppendAsync(entry, context.RequestAborted);
+        try
+        {
+            await context.RequestServices.GetRequiredService<IAuditTrail>().AppendAsync(entry, context.RequestAborted);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !context.RequestAborted.IsCancellationRequested)
+        {
+            throw new SecurityEventNotRecordedException(action, exception);
+        }
     }
 
-    /// <summary>The method and path of a call, for a refused call's details.</summary>
+    /// <summary>
+    /// Records the call in <paramref name="context"/> as refused with <paramref name="status"/>
+    /// (<c>401</c> or <c>403</c>), once: a call whose refusal is already recorded is not recorded again.
+    /// </summary>
+    public static async ValueTask RecordRefusalAsync(HttpContext context, int status)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (!context.Items.TryAdd(RefusalRecorded, true))
+        {
+            return;
+        }
+
+        var reason = status == StatusCodes.Status401Unauthorized ? "not signed in" : "not allowed";
+        await RecordAsync(context, CallRefused, AuditOutcome.Refused, reason: reason, details: CallOf(context, status));
+    }
+
+    /// <summary>The method, route and path of a call, for a refused call's details.</summary>
     public static JsonObject CallOf(HttpContext context, int status) => new()
     {
         ["method"] = context.Request.Method,
+        ["route"] = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText,
         ["path"] = context.Request.Path.Value,
         ["status"] = status,
     };
@@ -60,7 +90,8 @@ internal static class HostAudit
 
 /// <summary>
 /// Records every call the authorization middleware refuses (401 without a session, 403 without the
-/// right) before the default handler answers it.
+/// right) before the default handler answers it. The endpoint never runs, so
+/// <see cref="RefusedCallFilter"/> never sees these calls.
 /// </summary>
 internal sealed class AuditingAuthorizationResultHandler : Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler
 {
@@ -74,13 +105,75 @@ internal sealed class AuditingAuthorizationResultHandler : Microsoft.AspNetCore.
     {
         if (authorizeResult.Challenged)
         {
-            await HostAudit.RecordAsync(context, HostAudit.CallRefused, AuditOutcome.Refused, reason: "not signed in", details: HostAudit.CallOf(context, StatusCodes.Status401Unauthorized));
+            await HostAudit.RecordRefusalAsync(context, StatusCodes.Status401Unauthorized);
         }
         else if (authorizeResult.Forbidden)
         {
-            await HostAudit.RecordAsync(context, HostAudit.CallRefused, AuditOutcome.Refused, reason: "not allowed", details: HostAudit.CallOf(context, StatusCodes.Status403Forbidden));
+            await HostAudit.RecordRefusalAsync(context, StatusCodes.Status403Forbidden);
         }
 
         await _default.HandleAsync(next, context, policy, authorizeResult);
+    }
+}
+
+/// <summary>
+/// Records every <c>401</c> and <c>403</c> an <c>/api</c> endpoint answers itself (a resource
+/// check in a handler: deciding one's own request, changing the policy of a database one does not
+/// own, a <c>Forbid()</c>) as <see cref="HostAudit.CallRefused"/>, before the answer is sent. The
+/// authorization middleware's refusals never reach an endpoint filter: they are recorded by
+/// <see cref="AuditingAuthorizationResultHandler"/>. A refused read is recorded here only, not as
+/// a read.
+/// </summary>
+internal sealed class RefusedCallFilter : IEndpointFilter
+{
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+        var result = await next(context);
+        var status = HttpResultStatus.Of(result);
+        if (HttpResultStatus.IsRefusal(status))
+        {
+            await HostAudit.RecordRefusalAsync(context.HttpContext, status);
+        }
+
+        return result;
+    }
+}
+
+/// <summary>A security event the audit trail could not record: the call is not served.</summary>
+internal sealed class SecurityEventNotRecordedException(string action, Exception innerException)
+    : Exception($"The security event '{action}' could not be recorded in the audit trail.", innerException)
+{
+    /// <summary>The action that was not recorded.</summary>
+    public string Action { get; } = action;
+}
+
+/// <summary>
+/// Answers <c>503</c> for a call whose security event could not be recorded, as the reads filter
+/// does for a read: an action Grant cannot record is not served, and that is no server error.
+/// </summary>
+internal sealed class SecurityEventNotRecordedHandler(IProblemDetailsService problems) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is not SecurityEventNotRecordedException)
+        {
+            return false;
+        }
+
+        httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await problems.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails =
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = "The audit trail is unavailable",
+                Detail = "Grant serves no call it cannot record; try again later.",
+            },
+        });
+        return true;
     }
 }

@@ -18,7 +18,7 @@ internal sealed class AuditRecordConfiguration : IEntityTypeConfiguration<AuditR
         builder.Property(record => record.Category).HasConversion<string>().HasMaxLength(20);
         builder.Property(record => record.Outcome).HasConversion<string>().HasMaxLength(20);
         builder.Property(record => record.Targets).HasColumnType("jsonb");
-        builder.Property(record => record.Reason).HasMaxLength(2000);
+        builder.Property(record => record.Reason).HasMaxLength(AuditRecord.ReasonMaxLength);
         builder.Property(record => record.Details).HasColumnType("jsonb");
         builder.Property(record => record.ClientAddress).HasMaxLength(45);
         builder.Property(record => record.UserAgent).HasMaxLength(500);

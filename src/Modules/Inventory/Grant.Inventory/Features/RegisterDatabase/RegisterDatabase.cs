@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Networking;
 using Grant.SharedKernel.Secrets;
 using Mediator;
@@ -48,7 +49,7 @@ public sealed record EnvironmentNotDefined(EnvironmentName Environment);
 public union RegisterDatabaseOutcome(DatabaseRegistered, DatabaseAlreadyRegistered, EnvironmentNotDefined);
 
 /// <summary>Handles <see cref="RegisterDatabase"/>.</summary>
-public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider timeProvider)
+public sealed class RegisterDatabaseHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider)
     : ICommandHandler<RegisterDatabase, RegisterDatabaseOutcome>
 {
     /// <inheritdoc />
@@ -59,23 +60,25 @@ public sealed class RegisterDatabaseHandler(InventoryDbContext db, TimeProvider 
             return new DatabaseAlreadyRegistered(existing);
         }
 
-        if (!await db.Environments.AnyAsync(environment => environment.Name == command.Environment, cancellationToken))
+        if (await db.Environments.AsNoTracking().FirstOrDefaultAsync(environment => environment.Name == command.Environment, cancellationToken) is not { } environment)
         {
             return new EnvironmentNotDefined(command.Environment);
         }
 
+        var change = InventoryChange.Now(actor, timeProvider);
         var database = ManagedDatabase.Register(
-            DatabaseId.New(timeProvider.GetUtcNow()),
+            DatabaseId.New(change.At),
             command.Name,
             command.Engine,
-            command.Environment,
+            environment,
             command.Hosting,
             command.Host,
             command.Port,
             command.Catalog,
             command.ConnectionSecret,
             command.Owners,
-            command.Profiles);
+            command.Profiles,
+            change);
         db.Databases.Add(database);
 
         try

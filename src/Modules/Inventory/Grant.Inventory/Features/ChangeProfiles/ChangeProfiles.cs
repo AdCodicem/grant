@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public sealed record ProfilesChanged(OfferedProfiles Profiles, ResourceVersion V
 public union ChangeProfilesOutcome(ProfilesChanged, DatabaseNotFound, DatabaseRetired, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="ChangeProfiles"/>.</summary>
-public sealed class ChangeProfilesHandler(InventoryDbContext db) : ICommandHandler<ChangeProfiles, ChangeProfilesOutcome>
+public sealed class ChangeProfilesHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider) : ICommandHandler<ChangeProfiles, ChangeProfilesOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<ChangeProfilesOutcome> Handle(ChangeProfiles command, CancellationToken cancellationToken)
@@ -47,7 +48,7 @@ public sealed class ChangeProfilesHandler(InventoryDbContext db) : ICommandHandl
             return new VersionStale();
         }
 
-        database.ChangeProfiles(command.Profiles);
+        database.ChangeProfiles(command.Profiles, InventoryChange.Now(actor, timeProvider));
         return await db.TrySaveAsync(cancellationToken)
             ? new ProfilesChanged(database.OfferedProfiles, db.VersionOf(database))
             : new VersionStale();

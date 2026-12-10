@@ -1,6 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Domain;
 using Grant.Inventory.Persistence;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public sealed record OwnersChanged(DatabaseOwners Owners, ResourceVersion Versio
 public union ChangeOwnersOutcome(OwnersChanged, DatabaseNotFound, DatabaseRetired, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="ChangeOwners"/>.</summary>
-public sealed class ChangeOwnersHandler(InventoryDbContext db) : ICommandHandler<ChangeOwners, ChangeOwnersOutcome>
+public sealed class ChangeOwnersHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider) : ICommandHandler<ChangeOwners, ChangeOwnersOutcome>
 {
     /// <inheritdoc />
     public async ValueTask<ChangeOwnersOutcome> Handle(ChangeOwners command, CancellationToken cancellationToken)
@@ -47,7 +48,7 @@ public sealed class ChangeOwnersHandler(InventoryDbContext db) : ICommandHandler
             return new VersionStale();
         }
 
-        database.ChangeOwners(command.Owners);
+        database.ChangeOwners(command.Owners, InventoryChange.Now(actor, timeProvider));
         return await db.TrySaveAsync(cancellationToken) ? new OwnersChanged(database.Owners, db.VersionOf(database)) : new VersionStale();
     }
 }

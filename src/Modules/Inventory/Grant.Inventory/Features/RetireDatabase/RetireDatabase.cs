@@ -1,5 +1,7 @@
 using Grant.Inventory.Contracts;
 using Grant.Inventory.Persistence;
+using Grant.Inventory.Domain;
+using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Concurrency;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +22,7 @@ public sealed record DatabaseRetiredNow(DateTimeOffset RetiredAt, ResourceVersio
 public union RetireDatabaseOutcome(DatabaseRetiredNow, DatabaseNotFound, DatabaseRetired, VersionRequired, VersionStale);
 
 /// <summary>Handles <see cref="RetireDatabase"/>.</summary>
-public sealed class RetireDatabaseHandler(InventoryDbContext db, TimeProvider timeProvider)
+public sealed class RetireDatabaseHandler(InventoryDbContext db, ICurrentActor actor, TimeProvider timeProvider)
     : ICommandHandler<RetireDatabase, RetireDatabaseOutcome>
 {
     /// <inheritdoc />
@@ -46,8 +48,8 @@ public sealed class RetireDatabaseHandler(InventoryDbContext db, TimeProvider ti
             return new VersionStale();
         }
 
-        var now = timeProvider.GetUtcNow();
-        database.Retire(now);
-        return await db.TrySaveAsync(cancellationToken) ? new DatabaseRetiredNow(now, db.VersionOf(database)) : new VersionStale();
+        var change = InventoryChange.Now(actor, timeProvider);
+        database.Retire(change);
+        return await db.TrySaveAsync(cancellationToken) ? new DatabaseRetiredNow(change.At, db.VersionOf(database)) : new VersionStale();
     }
 }

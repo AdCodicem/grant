@@ -32,6 +32,9 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     /// <summary>The notifications' messages, each sent at least once.</summary>
     public DbSet<Delivery> Deliveries => Set<Delivery>();
 
+    /// <summary>The other modules' integration events Access already reacted to.</summary>
+    public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

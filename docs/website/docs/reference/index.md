@@ -145,8 +145,9 @@ until an owner or an administrator gives it its own; removing that makes it
 follow its kind again. A request is judged by the policy in force when it is
 submitted. `GET /api/access/databases/{id}/policy` says which applies:
 `"source": "environment-kind"` or `"database"`. Reclassifying an environment,
-or moving a database to another environment, changes the policy in force for
-the databases that follow their kind's, and notifies no one yet (#94).
+or moving a database to an environment of another kind, changes the policy in
+force for the databases that follow their kind's, and is announced as a policy
+change (`policy.changed`, below).
 
 A stored policy carries a `version`, also sent as the `ETag` header. A change
 or removal of a stored policy sends it back in `If-Match`: without it the answer
@@ -216,7 +217,7 @@ when one is configured.
 | `grant.expired` | A grant reached its end | The requester |
 | `grant.relinquished` | The requester gave a grant up | No one |
 | `grant.revoked` | An owner or an administrator revoked a grant | The requester |
-| `policy.changed` | A kind's policy changed, or a database's own was given, changed or removed | The owners of the databases it applies to, and the people with an open request on them |
+| `policy.changed` | A kind's policy changed, or a database's own was given, changed or removed; or the inventory changed the policy in force: an environment reclassified, or a database moved to an environment of another kind, for the databases without a policy of their own | The owners of the databases it applies to, and the people with an open request on them |
 
 No one is emailed about what they did themselves. A group's members are the
 people whose last sign-in or session refresh, in the past 30 days, carried it.
@@ -259,10 +260,26 @@ not followed. The body:
 `comment` holds a decision's comment or a revocation's reason; `grant` is
 `null` until approved; a `name` is `null` when Grant does not know it, and
 `url` without `Notifications:BaseUrl`. A `policy.changed` message's `data` is
-`{ "scope", "environmentKind", "database", "policy", "actor", "url" }`: `scope`
-is `environment-kind` or `database`, `database` is `null` for a kind's policy,
-and `policy` is the policy set, or `null` when a database's own was removed and
-it follows its kind's again.
+`{ "cause", "scope", "environmentKind", "environment", "database", "policy", "actor", "url" }`:
+
+- `cause` is `policy` when a policy itself changed, `environment-reclassified`
+  when an environment changed kind, or `database-moved` when a database without
+  a policy of its own moved to an environment of another kind;
+- `scope` is `environment-kind` when the databases concerned follow their
+  kind's policy (a kind's policy, a reclassification, a move), or `database`
+  for a database's own;
+- `environmentKind` is the kind whose policy changed or is now followed;
+- `environment` is `null` when a policy changed, else
+  `{ "name", "previousName", "previousKind" }`: the environment reclassified,
+  or the one the database moved to, the one it left (`null` for a
+  reclassification), and the kind before;
+- `database` is `null` for a kind's policy and a reclassification;
+- `policy` is the policy set or now followed, or `null` when a database's own
+  was removed and it follows its kind's again.
+
+Access hears of a reclassification or a move from the inventory's events,
+delivered at least once: it announces each once, and reads which databases
+follow their kind's policy when it hears of it, within seconds.
 
 ## People
 
@@ -398,6 +415,17 @@ its `policySource` (`database` or `environment-kind`).
 
 A grant's start is not an action of its own: a scheduled grant starts at
 `grantStart`, recorded with its approval, and reads active from then on.
+
+#### Identity
+
+Recorded at each sign-in and session refresh, with the person as actor and
+`person` (their subject) as target. A change of name or email only is not
+recorded; claims issued before those kept change nothing.
+
+| Action | Category | Details |
+| --- | --- | --- |
+| `identity.person.recorded` | `change` | `subject`, `name`, `email`, `groups` |
+| `identity.person.groups-changed` | `change` | `subject`, `previousGroups`, `groups` |
 
 #### Security
 

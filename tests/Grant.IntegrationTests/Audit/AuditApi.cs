@@ -17,6 +17,7 @@ public static class AuditApi
     {
         await RelayAsync<InventoryDbContext>(api);
         await RelayAsync<AccessDbContext>(api);
+        await RelayAsync<Grant.Identity.Persistence.IdentityDbContext>(api);
     }
 
     /// <summary>Every record, oldest first, once the outboxes are relayed.</summary>

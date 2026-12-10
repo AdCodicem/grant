@@ -72,6 +72,26 @@ public sealed class ListGovernedDatabasesOfKindHandler(InventoryDbContext db)
             .ToListAsync(cancellationToken);
 }
 
+/// <summary>Answers the Access module's <see cref="ListGovernedDatabasesInEnvironment"/>.</summary>
+public sealed class ListGovernedDatabasesInEnvironmentHandler(InventoryDbContext db)
+    : IQueryHandler<ListGovernedDatabasesInEnvironment, IReadOnlyList<RequestableDatabase>>
+{
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<RequestableDatabase>> Handle(ListGovernedDatabasesInEnvironment query, CancellationToken cancellationToken)
+    {
+        if (!EnvironmentName.TryCreate(query.Environment, out var environment))
+        {
+            return [];
+        }
+
+        return await db.Databases
+            .AsNoTracking()
+            .Where(database => database.RetiredAt == null && database.Environment == environment)
+            .ToRequestable(db)
+            .ToListAsync(cancellationToken);
+    }
+}
+
 internal static class RequestableProjection
 {
     public static IQueryable<RequestableDatabase> ToRequestable(this IQueryable<ManagedDatabase> databases, InventoryDbContext db)

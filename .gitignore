@@ -38,6 +38,8 @@ coverage/
 .vitest/
 playwright-report/
 test-results/
+playwright-report-host/
+test-results-host/
 blob-report/
 .eslintcache
 *.tgz

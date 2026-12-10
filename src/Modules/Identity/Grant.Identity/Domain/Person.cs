@@ -1,6 +1,7 @@
 using Grant.Identity.Contracts;
 using Grant.SharedKernel.Auditing;
 using Grant.SharedKernel.Identity;
+using Grant.SharedKernel.Messaging;
 
 namespace Grant.Identity.Domain;
 
@@ -9,8 +10,10 @@ namespace Grant.Identity.Domain;
 /// Grant learns of a person only from the provider: one who never signed in is unknown here, and
 /// each sign-in or refresh replaces what claims issued earlier said.
 /// </summary>
-public sealed class Person
+public sealed class Person : IPublishesEvents
 {
+    private readonly PendingEvents _events = new();
+
     private Person(UserId subject)
     {
         Subject = subject;
@@ -48,6 +51,13 @@ public sealed class Person
     {
         var person = new Person(subject);
         person.See(name, email, groups, claimsIssuedAt, seenAt);
+        person._events.Dequeue();
+        person._events.Raise(new PersonRecordedEvent(subject, person.Name, person.Email, person.Groups)
+        {
+            Id = Guid.CreateVersion7(seenAt),
+            Actor = subject,
+            OccurredAt = seenAt,
+        });
         return person;
     }
 
@@ -69,9 +79,22 @@ public sealed class Person
             return;
         }
 
+        var previousGroups = Groups;
         Name = name;
         Email = email;
         Groups = [.. groups.Distinct().Order()];
         ClaimsIssuedAt = claimsIssuedAt;
+        if (!previousGroups.SequenceEqual(Groups))
+        {
+            _events.Raise(new PersonGroupsChangedEvent(Subject, previousGroups, Groups)
+            {
+                Id = Guid.CreateVersion7(seenAt),
+                Actor = Subject,
+                OccurredAt = seenAt,
+            });
+        }
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<IntegrationEvent> DequeueEvents() => _events.Dequeue();
 }

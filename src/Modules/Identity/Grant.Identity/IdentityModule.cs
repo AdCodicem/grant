@@ -1,7 +1,9 @@
 using AdCodicem.ValueObjects.EntityFrameworkCore;
+using Grant.Identity.Contracts;
 using Grant.Identity.Features.SearchPeople;
 using Grant.Identity.Persistence;
 using Grant.Identity.Sessions;
+using Grant.SharedKernel.Messaging;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,7 +31,9 @@ public static class IdentityModule
     {
         services.AddDbContext<IdentityDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), ConfigureNpgsql)
-            .UseValueObjectQueries());
+            .UseValueObjectQueries()
+            .AddInterceptors(provider.GetRequiredService<OutboxInterceptor>()));
+        services.AddIntegrationEvents(typeof(PersonRecordedEvent).Assembly);
         services.AddScoped<IModuleDatabase>(provider =>
             new ModuleDatabase<IdentityDbContext>(provider.GetRequiredService<IdentityDbContext>(), IdentityDbContext.Schema));
         return services;
@@ -47,6 +51,7 @@ public static class IdentityModule
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddIdentityData();
+        builder.Services.AddOutboxRelay<IdentityDbContext>(IdentityDbContext.Schema);
         builder.Services.AddSessionKeys(builder.Configuration, builder.Environment);
         builder.Services.AddAuthorizationBuilder()
             .AddPolicy(ReadPolicy, policy => policy.RequireAuthenticatedUser());

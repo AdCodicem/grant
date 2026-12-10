@@ -21,6 +21,11 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Ignore(notification => notification.Policy);
         builder.Property(notification => notification.Type).HasConversion<string>().HasMaxLength(30);
         builder.Property(notification => notification.EnvironmentKind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(notification => notification.Cause).HasConversion<string>().HasMaxLength(30);
+        // An environment's slug, as Inventory names it.
+        builder.Property(notification => notification.Environment).HasMaxLength(50).IsUnicode(false);
+        builder.Property(notification => notification.PreviousEnvironment).HasMaxLength(50).IsUnicode(false);
+        builder.Property(notification => notification.PreviousEnvironmentKind).HasConversion<string>().HasMaxLength(20);
         builder.Property(notification => notification.PolicyAutoApprovalUpTo).HasConversion<string>().HasMaxLength(20);
         builder.HasMany<Delivery>()
             .WithOne()
@@ -31,6 +36,18 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
             .HasDatabaseName("IX_notifications_unexpanded_OccurredAt")
             .HasFilter("\"ExpandedAt\" IS NULL");
         builder.HasRowVersion();
+    }
+}
+
+internal sealed class ProcessedEventConfiguration : IEntityTypeConfiguration<ProcessedEvent>
+{
+    public void Configure(EntityTypeBuilder<ProcessedEvent> builder)
+    {
+        builder.ToTable("processed_events");
+        builder.HasKey(processed => processed.Id);
+        // The event's identifier, set by the module that published it.
+        builder.Property(processed => processed.Id).ValueGeneratedNever();
+        builder.Property(processed => processed.Type).HasMaxLength(100);
     }
 }
 

@@ -44,11 +44,26 @@ public sealed class Notification
     /// <summary>What the actor said: a decision's comment or a revocation's reason.</summary>
     public DecisionComment? Comment { get; private set; }
 
-    /// <summary>The database it concerns: a request's, or the one whose own policy changed.</summary>
+    /// <summary>The database it concerns: a request's, the one whose own policy changed, or the one that moved.</summary>
     public DatabaseId? DatabaseId { get; private set; }
 
-    /// <summary>The environment kind whose policy changed, for a kind's policy change.</summary>
+    /// <summary>
+    /// The environment kind whose policy changed, for a kind's policy change; the kind whose policy
+    /// a reclassified environment's or a moved database's follow from now on.
+    /// </summary>
     public EnvironmentKind? EnvironmentKind { get; private set; }
+
+    /// <summary>What changed the policy in force, for a policy change; <see langword="null"/> for a request's notification.</summary>
+    public PolicyChangeCause? Cause { get; private set; }
+
+    /// <summary>The environment reclassified, or the one a database moved to.</summary>
+    public string? Environment { get; private set; }
+
+    /// <summary>The environment a database moved from.</summary>
+    public string? PreviousEnvironment { get; private set; }
+
+    /// <summary>The kind of a reclassified environment, or of the environment a database moved from, before the change.</summary>
+    public EnvironmentKind? PreviousEnvironmentKind { get; private set; }
 
     /// <summary>The changed policy's approvals; <see langword="null"/> when a database's own policy was removed.</summary>
     public RequiredApprovals? PolicyApprovals { get; private set; }
@@ -102,7 +117,70 @@ public sealed class Notification
     /// <summary>The notification that <paramref name="kind"/>'s policy became <paramref name="policy"/>.</summary>
     public static Notification KindPolicyChanged(EnvironmentKind kind, ApprovalPolicy policy, UserId actor, DateTimeOffset at)
     {
-        var notification = new Notification(Guid.CreateVersion7(at), NotificationType.PolicyChanged, at, actor) { EnvironmentKind = kind };
+        var notification = new Notification(Guid.CreateVersion7(at), NotificationType.PolicyChanged, at, actor)
+        {
+            EnvironmentKind = kind,
+            Cause = PolicyChangeCause.Policy,
+        };
+        notification.Keep(policy);
+        return notification;
+    }
+
+    /// <summary>
+    /// The notification that <paramref name="environment"/> changed from
+    /// <paramref name="previousKind"/> to <paramref name="kind"/>: its databases without a policy
+    /// of their own follow <paramref name="policy"/>, the new kind's. It keeps the identifier of the
+    /// event that announced the reclassification, so that the same event never makes two.
+    /// </summary>
+    public static Notification EnvironmentReclassified(
+        Guid eventId,
+        string environment,
+        EnvironmentKind previousKind,
+        EnvironmentKind kind,
+        ApprovalPolicy policy,
+        UserId actor,
+        DateTimeOffset at)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(environment);
+        var notification = new Notification(eventId, NotificationType.PolicyChanged, at, actor)
+        {
+            Cause = PolicyChangeCause.EnvironmentReclassified,
+            EnvironmentKind = kind,
+            Environment = environment,
+            PreviousEnvironmentKind = previousKind,
+        };
+        notification.Keep(policy);
+        return notification;
+    }
+
+    /// <summary>
+    /// The notification that <paramref name="databaseId"/>, without a policy of its own, moved from
+    /// <paramref name="previousEnvironment"/> to <paramref name="environment"/>, of another kind:
+    /// it follows <paramref name="policy"/>, the new kind's. It keeps the identifier of the event
+    /// that announced the move, so that the same event never makes two.
+    /// </summary>
+    public static Notification DatabaseMoved(
+        Guid eventId,
+        DatabaseId databaseId,
+        string previousEnvironment,
+        EnvironmentKind previousKind,
+        string environment,
+        EnvironmentKind kind,
+        ApprovalPolicy policy,
+        UserId actor,
+        DateTimeOffset at)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(previousEnvironment);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environment);
+        var notification = new Notification(eventId, NotificationType.PolicyChanged, at, actor)
+        {
+            Cause = PolicyChangeCause.DatabaseMoved,
+            DatabaseId = databaseId,
+            EnvironmentKind = kind,
+            Environment = environment,
+            PreviousEnvironment = previousEnvironment,
+            PreviousEnvironmentKind = previousKind,
+        };
         notification.Keep(policy);
         return notification;
     }
@@ -113,7 +191,11 @@ public sealed class Notification
     /// </summary>
     public static Notification DatabasePolicyChanged(DatabaseId databaseId, ApprovalPolicy? policy, UserId actor, DateTimeOffset at)
     {
-        var notification = new Notification(Guid.CreateVersion7(at), NotificationType.PolicyChanged, at, actor) { DatabaseId = databaseId };
+        var notification = new Notification(Guid.CreateVersion7(at), NotificationType.PolicyChanged, at, actor)
+        {
+            DatabaseId = databaseId,
+            Cause = PolicyChangeCause.Policy,
+        };
         if (policy is not null)
         {
             notification.Keep(policy);

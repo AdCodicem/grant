@@ -48,12 +48,16 @@ internal static class NotificationMessages
         object data = facts.Request is { } request
             ? new RequestNotificationData(RequestOf(facts, request, links), PersonOf(facts, notification.Actor), notification.Comment)
             : new PolicyNotificationData(
-                notification.DatabaseId is null ? PolicySource.EnvironmentKind : PolicySource.Database,
+                notification.DatabaseId is null || notification.Cause == PolicyChangeCause.DatabaseMoved ? PolicySource.EnvironmentKind : PolicySource.Database,
                 notification.EnvironmentKind ?? facts.Database?.EnvironmentKind,
                 notification.DatabaseId is { } databaseId ? DatabaseOf(facts, databaseId) : null,
                 notification.Policy is { } policy ? new PolicyPayload(policy.Approvals, policy.MaxDuration, AutoApprovalPayload.From(policy.AutoApproval)) : null,
                 PersonOf(facts, notification.Actor),
-                PolicyLink(notification, links));
+                PolicyLink(notification, links),
+                notification.Cause ?? PolicyChangeCause.Policy,
+                notification.Environment is { } environment
+                    ? new EnvironmentChangePayload(environment, notification.PreviousEnvironment, notification.PreviousEnvironmentKind)
+                    : null);
         return JsonSerializer.Serialize(new WebhookMessage(notification.Type, notification.OccurredAt, data), Json);
     }
 
@@ -154,7 +158,28 @@ internal static class NotificationMessages
         var actor = facts.NameOf(notification.Actor);
         var text = new StringBuilder();
         string subject;
-        if (notification.DatabaseId is { } databaseId)
+        if (notification is { Cause: PolicyChangeCause.EnvironmentReclassified, Environment: { } environment, EnvironmentKind: { } newKind })
+        {
+            var kind = Name(newKind);
+            subject = $"The approval policy of the databases in {environment} changed";
+            text.Append(CultureInfo.InvariantCulture, $"{actor} reclassified the environment {environment}")
+                .Append(notification.PreviousEnvironmentKind is { } previousKind ? $" from {Name(previousKind)} to {kind}" : $" as {kind}")
+                .AppendLine(CultureInfo.InvariantCulture, $": its databases without a policy of their own follow the approval policy of {kind} databases:");
+            AppendPolicy(text, notification.Policy ?? throw new InvalidOperationException("A reclassification's notification keeps the policy in force."));
+        }
+        else if (notification is { Cause: PolicyChangeCause.DatabaseMoved, DatabaseId: { } movedId, Environment: { } destination, EnvironmentKind: { } destinationKind })
+        {
+            var database = DatabaseName(facts, movedId);
+            var kind = Name(destinationKind);
+            subject = $"The approval policy of {database} changed";
+            text.Append(CultureInfo.InvariantCulture, $"{actor} moved {database}")
+                .Append(notification.PreviousEnvironment is { } origin
+                    ? $" from the environment {origin}{(notification.PreviousEnvironmentKind is { } originKind ? $" ({Name(originKind)})" : string.Empty)}"
+                    : string.Empty)
+                .AppendLine(CultureInfo.InvariantCulture, $" to {destination} ({kind}): without a policy of its own, it follows the approval policy of {kind} databases:");
+            AppendPolicy(text, notification.Policy ?? throw new InvalidOperationException("A move's notification keeps the policy in force."));
+        }
+        else if (notification.DatabaseId is { } databaseId)
         {
             var database = DatabaseName(facts, databaseId);
             if (notification.Policy is { } policy)
@@ -330,10 +355,20 @@ internal sealed record RequestNotificationData(RequestPayload Request, PersonPay
 /// <param name="Policy">The policy it set; <see langword="null"/> when a database's own was removed.</param>
 /// <param name="Actor">Who changed it.</param>
 /// <param name="Url">Its screen in Grant, with <see cref="NotificationOptions.BaseUrl"/>.</param>
+/// <param name="Cause">What changed the policy in force: a policy, an environment's reclassification or a database's move.</param>
+/// <param name="Environment">The environment reclassified or moved to; <see langword="null"/> when a policy changed.</param>
 internal sealed record PolicyNotificationData(
     PolicySource Scope,
     EnvironmentKind? EnvironmentKind,
     DatabasePayload? Database,
     PolicyPayload? Policy,
     PersonPayload? Actor,
-    Uri? Url);
+    Uri? Url,
+    PolicyChangeCause Cause,
+    EnvironmentChangePayload? Environment);
+
+/// <summary>The environment an inventory change concerns, in a policy change's message.</summary>
+/// <param name="Name">The environment reclassified, or the one a database moved to.</param>
+/// <param name="PreviousName">The environment a database moved from; <see langword="null"/> for a reclassification.</param>
+/// <param name="PreviousKind">The kind before: the reclassified environment's, or the one the database moved from.</param>
+internal sealed record EnvironmentChangePayload(string Name, string? PreviousName, EnvironmentKind? PreviousKind);

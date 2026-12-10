@@ -37,7 +37,11 @@ public enum NotificationType
     [JsonStringEnumMemberName("grant.revoked")]
     GrantRevoked = 8,
 
-    /// <summary>An environment kind's policy changed, or a database's own policy was given, changed or removed.</summary>
+    /// <summary>
+    /// The policy in force changed: an environment kind's policy changed, a database's own was
+    /// given, changed or removed, an environment was reclassified, or a database moved to an
+    /// environment of another kind.
+    /// </summary>
     [JsonStringEnumMemberName("policy.changed")]
     PolicyChanged = 9,
 }

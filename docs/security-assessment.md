@@ -2,16 +2,17 @@
 
 The most likely and most damaging security problems for this project, and
 what addresses each. Reviewed at each minor release and whenever a new kind of
-component or external interface is added. Last review: 2026-12-09 (sessions
-refreshed at the identity provider every five minutes and ended when it
-refuses, a 12-hour session lifetime, the session keys kept in Grant's database
+component or external interface is added. Last review: 2026-12-10 (on
+2026-12-09, sessions refreshed at the identity provider every five minutes and
+ended when it refuses, a 12-hour session lifetime, the session keys kept in Grant's database
 encrypted with a certificate, the people directory; #56, #57; then the
 notifications: email over the organization's SMTP server and signed webhooks to
 the operator's endpoint, sent from an outbox; #19; then the M02 review, #84;
 then, on 2026-12-10, the audit trail's hash chain, its append-only table and
 its retention purge, M03, #100; then its reading and exports, scoped to each
 reader, #103; then its streams to a SIEM, a signed webhook and Syslog over
-TLS, #104).
+TLS, #104; then the policy changes caused by the inventory, announced from its
+events and deduplicated by Access, #94).
 
 ## What is at stake
 
@@ -49,7 +50,7 @@ Every way untrusted input reaches code that runs with someone's privileges.
 | HTTP API and React front end | Requests, tokens, request and approval payloads, SQL text submitted by users | Grant's service identity | Authentication on every endpoint, server-side authorization, input validation, CodeQL and the .NET security analyzers |
 | Connections to target databases (Inventory's connection check, M01) | The host, port and catalog an inventory administrator registered; the server's answers and errors | Grant's privileged credential for that server | Administrators only (`inventory.write`); connection strings built by the drivers' builders, never by concatenation; the credential only for a host and port its secret names (`secret-not-allowed` otherwise, the credential unread), compared exactly, with no name resolved ([#54](https://github.com/AdCodicem/grant/issues/54)); always TLS, validated unless the secret trusts the server, on both engines ([#55](https://github.com/AdCodicem/grant/issues/55)); on PostgreSQL SCRAM only, with channel binding where the server offers it, so no server gets the password itself; no pooling, 10-second timeouts; the browser gets an outcome and the server's version, never the server's error, which goes to the logs; the check opens no connection unless a secret names the host, but an entry without a port lets an administrator probe every port of that host: name ports, and restrict Grant's egress to the database networks. Whoever controls a server a secret names, or its name in DNS, still receives the credential: SQL Server's login only obfuscates it inside the TLS session, and a trusted certificate is not validated |
 | Session refresh at the identity provider (M02) | The provider's token and userinfo answers, its discovery document and signing keys | The client's secret and each user's refresh token | Only the configured authority's endpoints, over the authentication handler's HTTP client; the new ID token validated as at sign-in (issuer, audience, lifetime from `TimeProvider`, the signature when it has one: it comes straight from the provider over TLS) and its subject, like the userinfo answer's, must be the session's own, or the session ends; no `scope` sent, so a refresh never widens the grant; any failure ends the session; tokens never logged |
-| Notification dispatcher (M02) | The outbox, written by Grant in the transaction of each change; the SMTP server's and the webhook endpoint's answers | Grant's service identity, the SMTP account, the webhook secret | Only the server and the endpoint the operator configured, validated at startup (an HTTPS endpoint, a `whsec_` secret of 24 to 64 bytes, a sender address); STARTTLS required by default and certificates validated; answers read only for their status; each delivery leased against its row version, so two replicas do not send it at once; retried with growing waits, then given up and logged after `Notifications:MaxAttempts`; sent notifications deleted after `Notifications:Retention` |
+| Notification dispatcher (M02) | The outbox, written by Grant in the transaction of each change; the SMTP server's and the webhook endpoint's answers | Grant's service identity, the SMTP account, the webhook secret | Only the server and the endpoint the operator configured, validated at startup (an HTTPS endpoint, a `whsec_` secret of 24 to 64 bytes, a sender address); STARTTLS required by default and certificates validated; answers read only for their status; the policy changes the inventory causes reach the outbox through Inventory's events, each recorded in `access.processed_events` in the transaction of its notification, so a second delivery announces nothing; each delivery leased against its row version, so two replicas do not send it at once; retried with growing waits, then given up and logged after `Notifications:MaxAttempts`; sent notifications deleted after `Notifications:Retention` |
 | Audit streams to a SIEM (M03) | The audit records, written by Grant; the webhook endpoint's status, the Syslog collector's TLS handshake | Grant's service identity, the stream's webhook secret, the Syslog client certificate | Only the endpoint and the collector the operator configured, validated at startup (an HTTPS endpoint and a `whsec_` secret of 24 to 64 bytes; a port, a transport, certificate paths only with TLS); TLS by default with the collector's certificate validated against its host name, plain TCP only when the operator sets it; webhook redirects not followed; answers read only for their status, nothing read from the collector; one replica sends a stream at a time, under an advisory lock; a failure logs the exception's type and message, never the record, the URL or a secret; a stream behind by more than `Audit:Streams:LagWarning` shows on the readiness check, and holds back the purge rather than lose a record |
 | Container image (`container.yml`) | Base images and packages | The build job, with no write token | Base images pinned by digest, Grype scan blocking critical and high findings, provenance, SBOM and attestation |
 | Pull requests (`ci.yml`, `lint.yml`, `codeql.yml`) | Untrusted code, titles, branch names | A read-only token, no secret | No `pull_request_target`; untrusted values through `env:` only; zizmor, CodeQL and dependency review; `gate` required before merge |
@@ -99,9 +100,12 @@ Every way untrusted input reaches code that runs with someone's privileges.
   operator must choose, the records cross the network in clear. A stream that
   stays down holds back the retention purge, so the trail grows past
   `Audit:Retention` until it catches up.
-- A reclassified environment, or a database moved to another environment,
-  changes the policy in force for the databases that follow their kind's,
-  without notifying anyone (#94).
+- A reclassified environment, or a database moved to an environment of
+  another kind, is announced as a policy change from the inventory's events,
+  within seconds of the change: Access reads which databases follow their
+  kind's policy when it hears of it, so a database moved out of an environment
+  before its reclassification is relayed is not counted among its databases
+  (#94).
 - The application's own controls (rows 7 to 11) are design goals while the
   application is being built; each is reviewed again when the component that
   implements it lands, with `/security:harden`.

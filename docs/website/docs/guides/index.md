@@ -8,7 +8,7 @@ credential.
 
 Grant ships as `ghcr.io/adcodicem/grant`. Before each new version starts, run the
 release's migrations bundles (`grant-inventory-migrations-linux-x64`,
-`grant-access-migrations-linux-x64`, `grant-identity-migrations-linux-x64`) against Grant's PostgreSQL database with
+`grant-access-migrations-linux-x64`, `grant-identity-migrations-linux-x64`, `grant-audit-migrations-linux-x64`) against Grant's PostgreSQL database with
 an account that may change the schema, then start the image with:
 
 | Variable | Value |
@@ -43,6 +43,9 @@ an account that may change the schema, then start the image with:
 | `Notifications__DispatchInterval` | How often the dispatcher looks for notifications to send, from `00:00:01` to `00:10:00`; default `00:00:10` |
 | `Notifications__MaxAttempts` | How many attempts a message gets before it is given up, from 1 to 30; default `10` (about 18 hours) |
 | `Notifications__Retention` | How long a notification is kept once sent, from `1.00:00:00` to `365.00:00:00`; default `7.00:00:00` |
+| `Audit__Retention` | How long an audit record is kept, from `90.00:00:00` to `36500.00:00:00`; default `396.00:00:00` (13 months, PCI DSS asks 12) |
+| `Audit__PurgeEnabled` | `false` to stop this replica from purging the records past retention; default `true`. Several replicas may purge together |
+| `Audit__PurgeInterval` | How often the purge runs, from `00:01:00` to `7.00:00:00`; default `1.00:00:00` |
 | `Outbox__RelayEnabled` | `false` to stop this replica from relaying the events that modules publish to each other; default `true`. Several replicas may relay: one at a time relays a module's events, in order |
 | `Outbox__RelayInterval` | How often the relay looks for events, from `00:00:00.100` to `00:01:00`; default `00:00:01` |
 | `Outbox__BatchSize` | How many events one run relays at most, from 1 to 1000; default `100` |
@@ -64,6 +67,22 @@ or Microsoft Teams workflow, or any script, can take it from there; check the
 signature and the timestamp before acting on a message
 ([Notifications](../reference/index.md#notifications)). A message that fails is
 retried, further apart each time, then given up and logged.
+
+Run the host under its own database role, not the one that owns the schemas
+and runs the migrations: the audit trail's triggers refuse any change of a
+record, but the owner can set them aside. After the migrations, as the owner
+(here `grant_owner`, the host's role `grant_app`):
+
+```sql
+GRANT USAGE ON SCHEMA inventory, access, identity, audit TO grant_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA inventory, access, identity TO grant_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA inventory, access, identity TO grant_app;
+GRANT SELECT, INSERT ON audit.records TO grant_app;
+GRANT SELECT ON audit.anchor TO grant_app;
+GRANT EXECUTE ON FUNCTION audit.purge_before(timestamp with time zone) TO grant_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE grant_owner IN SCHEMA inventory, access, identity
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO grant_app;
+```
 
 Mount the certificate from your platform's secret store (a Kubernetes TLS secret
 gives the PEM pair, `tls.crt` and `tls.key`) and give every replica the same one:

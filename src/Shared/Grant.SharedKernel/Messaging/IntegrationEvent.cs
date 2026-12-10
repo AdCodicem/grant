@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Grant.SharedKernel.Auditing;
 
 namespace Grant.SharedKernel.Messaging;
@@ -21,6 +22,22 @@ public abstract record IntegrationEvent
 
     /// <summary>When it happened.</summary>
     public required DateTimeOffset OccurredAt { get; init; }
+
+    /// <summary>How the audit trail files it: a change unless the event says otherwise.</summary>
+    [JsonIgnore]
+    public virtual AuditCategory Category => AuditCategory.Change;
+
+    /// <summary>How it ended: succeeded unless the event says otherwise.</summary>
+    [JsonIgnore]
+    public virtual AuditOutcome Outcome => AuditOutcome.Succeeded;
+
+    /// <summary>The reason or comment the actor gave, if any.</summary>
+    [JsonIgnore]
+    public virtual string? Reason => null;
+
+    /// <summary>What it concerns, for the audit trail's filters and scopes.</summary>
+    [JsonIgnore]
+    public virtual IReadOnlyList<AuditTarget> Targets => [];
 }
 
 /// <summary>

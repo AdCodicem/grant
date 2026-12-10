@@ -2,6 +2,7 @@ using System.Globalization;
 using Grant.Access.Features.Notifications;
 using Grant.IntegrationTests.Access;
 using Grant.IntegrationTests.Identity;
+using Grant.SharedKernel.Messaging;
 using Grant.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -110,6 +111,22 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await _respawner.ResetAsync(connection);
+        // The audit trail refuses any delete: its triggers are set aside to empty it, then the
+        // anchor goes back to the genesis.
+        await using (var reset = new NpgsqlCommand(
+            """
+            ALTER TABLE audit.records DISABLE TRIGGER USER;
+            ALTER TABLE audit.anchor DISABLE TRIGGER USER;
+            TRUNCATE audit.records;
+            UPDATE audit.anchor SET "Sequence" = 0, "Hash" = repeat('0', 64), "PurgedAt" = NULL;
+            ALTER TABLE audit.records ENABLE TRIGGER USER;
+            ALTER TABLE audit.anchor ENABLE TRIGGER USER;
+            """,
+            connection))
+        {
+            await reset.ExecuteNonQueryAsync();
+        }
+
         // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
         Clock.AdjustTime(Now);
         Provider.Reset();
@@ -144,6 +161,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Access:SweepEnabled", "false");
         // Tests send notifications by sending DispatchNotifications themselves, when they choose.
         builder.UseSetting("Notifications:DispatchEnabled", "false");
+        // Tests relay the outboxes and purge the audit trail themselves, when they choose.
+        builder.UseSetting("Outbox:RelayEnabled", "false");
+        builder.UseSetting("Audit:PurgeEnabled", "false");
         builder.UseSetting("Notifications:BaseUrl", BaseUrl);
         builder.UseSetting("Notifications:Email:Host", "127.0.0.1");
         builder.UseSetting("Notifications:Email:Port", Smtp.Port.ToString(CultureInfo.InvariantCulture));
@@ -155,6 +175,8 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // The test events of Grant.IntegrationTests.Messaging, for the audit trail's tests.
+            services.AddIntegrationEvents(typeof(Messaging.ThingRenamed).Assembly);
             services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(Webhooks.CreateHandler);
             // Serilog reads its sinks from the container (ReadFrom.Services). One sink for every
             // host of the run: Serilog's static logger may route one host's events to another's.

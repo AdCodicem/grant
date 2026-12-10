@@ -39,7 +39,7 @@ tests/
 | Identity | The people who signed in (subject, name, email, groups, last seen), found by name or by group; the Data Protection keys that encrypt sessions | M02: the people directory, recorded at sign-in and session refresh, and the session keys |
 | Inventory | The databases Grant governs: engine, environment, endpoint, catalog, owners, the reference to Grant's connection | M01: environments and their kind, hosting, owners, edit and retire, the connection check, and its screens in the SPA |
 | Access | Access requests, their approval by someone other than the requester, time-bound grants, break-glass | M02: approval policies, requests, decisions and time-bound grants, and their screens in the SPA; break-glass in M06 |
-| Audit | The append-only record of every decision and action, and the statements collected from the engines' own audit | Skeleton; M03, M05 |
+| Audit | The append-only record of every decision and action, and the statements collected from the engines' own audit | M03: the hash-chained records, fed by every module's events and the host's direct entries, their integrity check and retention purge; M05 |
 | Credentials | Short-lived accounts on the governed databases (PostgreSQL, SQL Server), then secret managers and cloud identity as backends | Skeleton; M04, M10 |
 | Policies | Statement policies and the risk of a statement (M07) | Planned |
 | Console | The governed SQL editor and the MCP server for agents (M08, M09) | Planned |

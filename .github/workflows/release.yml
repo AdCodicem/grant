@@ -121,6 +121,7 @@ jobs:
       #   ./grant-inventory-migrations-linux-x64 --connection "$CONNECTION"
       #   ./grant-access-migrations-linux-x64 --connection "$CONNECTION"
       #   ./grant-identity-migrations-linux-x64 --connection "$CONNECTION"
+      #   ./grant-audit-migrations-linux-x64 --connection "$CONNECTION"
       - name: Build the migrations bundles
         run: |
           dotnet tool restore
@@ -137,6 +138,10 @@ jobs:
             --target-runtime linux-x64 -p:Version="$VERSION" \
             --output dist/migrations/grant-identity-migrations-linux-x64 \
             --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
+          dotnet ef migrations bundle --configuration Release --self-contained \
+            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --output dist/migrations/grant-audit-migrations-linux-x64 \
+            --project src/Modules/Audit/Grant.Audit --startup-project src/Modules/Audit/Grant.Audit
 
       - name: Digests
         run: |

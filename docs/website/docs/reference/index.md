@@ -124,7 +124,10 @@ the outcome is one of:
 | `unsupported-server` | Another engine or a version Grant does not support, or a PostgreSQL server that asked to sign in otherwise than with SCRAM |
 | `failed` | Anything else; Grant's logs say more |
 
-The server's own error never reaches the browser.
+The server's own error never reaches the browser. A check is recorded whatever
+ends it (see `inventory.database.connection-checked` below), so the audit trail
+can also hold `cancelled`: the call was cancelled while the check ran, and
+answered nothing.
 
 ## Approval policies
 
@@ -342,7 +345,9 @@ At the `Reads` level (`Audit:Level`, the default), every `GET` of the API is
 recorded once answered, as `<module>.api.read` in the `read` category, with
 `details` `{ "method", "route", "path", "query", "status" }` and, for one
 database or one request, its target. The audit trail's own reads are recorded
-at every level. A read Grant cannot record is not served: it answers `503`. The
+at every level. A read refused `401` or `403` is not recorded as a read but as
+`security.call.refused`, at every level, so a refused call leaves one record.
+A read Grant cannot record is not served: it answers `503`. The
 level in force is recorded as `audit.level.set` when the host starts and
 whenever it changes.
 
@@ -407,7 +412,17 @@ cannot sign them in.
 | `inventory.database.connection-checked` | `privileged` | database | `databaseId`, `engine`, `host`, `port`, `catalog`, `connectionSecret`, `result` (the check's outcome), `serverVersion`; `succeeded`, or `failed` for any other result |
 
 A change that changes nothing (the same kind, the same owners) and a change
-that is refused (`400`, `409`, `412`, `428`) record nothing.
+that is refused (`400`, `409`, `412`, `428`) record nothing; one refused `401`
+or `403` is recorded as `security.call.refused`.
+
+`inventory.database.connection-checked` records every use of Grant's
+privileged credential, whatever ends it, once the check has started: its own
+outcome; `cancelled` when the call is cancelled during the check (the client
+went away, the host is stopping), with the call then answering nothing; or
+`failed` when a checker throws an error it does not classify, with the call
+answering `500`. The record is written once the check ends, detached from the
+call's cancellation and within 30 seconds; if it cannot be written, the call
+fails.
 
 #### Access
 
@@ -454,10 +469,19 @@ These actions carry the reason in the record's `reason`.
 | Action | Category | Outcome | Reason | Details |
 | --- | --- | --- | --- | --- |
 | `security.session.signed-in` | `security` | `succeeded` | | |
-| `security.session.sign-in-failed` | `security` | `refused` | The provider's error, or a reserved subject | |
+| `security.session.sign-in-failed` | `security` | `refused` | The provider's error, cut to 2000 characters, or a reserved subject | |
 | `security.session.signed-out` | `security` | `succeeded` | | |
 | `security.session.ended` | `security` | `refused` | Why the session could not be refreshed | |
-| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `path`, `status` (`401`, `403`, `400`) |
+| `security.call.refused` | `security` | `refused` | `not signed in`, `not allowed`, or `no anti-forgery header` | `method`, `route`, `path`, `status` (`401`, `403`, `400`) |
+
+Every `401` and `403` an `/api` call answers is recorded once as
+`security.call.refused`, at every level and whatever refused it: the
+authorization middleware (no session, no role) or the endpoint itself (deciding
+one's own request, changing the policy of a database one does not own, listing
+retired databases without the role). A refused read is recorded this way and
+not as `<module>.api.read`. A `404`, Grant's answer for what the caller may not
+see, is not a refusal. A reason longer than 2000 characters is cut. A security
+event Grant cannot record is not served: the call answers `503`.
 
 #### Audit
 
@@ -465,7 +489,7 @@ These actions carry the reason in the record's `reason`.
 | --- | --- | --- | --- |
 | `audit.records.purged` | `change` | `grant` | `purged`, `throughSequence`, `recordedBefore` |
 | `audit.level.set` | `change` | `grant` | `level`, when the host starts and whenever it changes |
-| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status` |
+| `<module>.api.read` | `read` | The reader | `method`, `route`, `path`, `query`, `status`; `succeeded` below `400`, `failed` otherwise (a `401` or `403` is a `security.call.refused`) |
 
 ### Streaming to a SIEM
 

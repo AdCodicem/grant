@@ -106,6 +106,24 @@ tests/
   ([ADR 5](adr/0005-module-outboxes-and-an-in-process-relay.md)). A module that
   publishes maps the outbox (`modelBuilder.AddOutbox()`) and registers its
   `Contracts` with `AddIntegrationEvents`.
+- **A use of Grant's privileged credential** on a governed server (the
+  connection check; M04's account creation and removal): run it through
+  `PrivilegedUse.RunAsync` (`Grant.SharedKernel.Auditing`), as
+  `CheckConnectionHandler` does. It records the use whatever ends it: its own
+  result, a cancelled call (`PrivilegedUseInterruption.Cancelled`) or an
+  exception nothing classified (`Failed`), which it throws again once recorded.
+  The record (publish the event, save) gets a token bound by
+  `PrivilegedUse.RecordTimeout`, never the call's, so a client that goes away
+  once the credential reached the server cannot keep the use out of the trail;
+  a record that fails fails the call. It records after the use: a process that
+  dies during the use records nothing, so an action that changes a governed
+  server should also write its intent before it acts (M04's specification).
+- **A refusal**: an endpoint that refuses a caller answers `401` or `403`
+  (`TypedResults.Problem`, `Forbid()`), and records nothing itself:
+  `RefusedCallFilter` on the `/api` group records it once as
+  `security.call.refused`, as `AuditingAuthorizationResultHandler` does for the
+  authorization middleware's refusals; the reads filter leaves refused reads
+  to them. What the caller may not see is a `404`, not a refusal.
 
 ## Conventions
 

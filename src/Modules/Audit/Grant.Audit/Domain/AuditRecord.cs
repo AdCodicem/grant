@@ -16,6 +16,12 @@ public sealed class AuditRecord
     /// <summary>The hash the first record follows: 64 zeros.</summary>
     public const string Genesis = "0000000000000000000000000000000000000000000000000000000000000000";
 
+    /// <summary>
+    /// The longest reason kept: a longer one, such as a provider's error that anyone can post to
+    /// the sign-in callback, is cut rather than failing the record.
+    /// </summary>
+    public const int ReasonMaxLength = 2000;
+
     private static readonly JsonSerializerOptions EnumOptions = new() { Converters = { WireNames.Converter() } };
 
     /// <summary>For EF Core.</summary>
@@ -90,7 +96,7 @@ public sealed class AuditRecord
             Category = draft.Category,
             Outcome = draft.Outcome,
             Targets = new JsonArray([.. draft.Targets.Select(target => (JsonNode)new JsonObject { ["type"] = target.Type, ["id"] = target.Id })]).ToJsonString(),
-            Reason = draft.Reason,
+            Reason = Cut(draft.Reason, ReasonMaxLength),
             Details = draft.Details?.ToJsonString(),
             ClientAddress = draft.ClientAddress,
             UserAgent = draft.UserAgent,
@@ -132,6 +138,18 @@ public sealed class AuditRecord
     {
         var ticks = instant.UtcTicks;
         return new DateTimeOffset(ticks - (ticks % 10), TimeSpan.Zero);
+    }
+
+    private static string? Cut(string? text, int maxLength)
+    {
+        if (text is null || text.Length <= maxLength)
+        {
+            return text;
+        }
+
+        // Never leave half of a surrogate pair at the end.
+        var length = char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength;
+        return text[..length];
     }
 
     private static string WireName<TEnum>(TEnum value)

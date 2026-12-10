@@ -23,6 +23,8 @@ an account that may change the schema, then start the image with:
 | `Authentication__Session__Lifetime` | The longest a session lasts from its sign-in, however active (default `12:00:00`) |
 | `ForwardedHeaders__KnownProxies__0`, `__1`, ... | The addresses of the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` Grant trusts, one per entry, such as `10.0.0.10` or `fd00::10`. None by default: the headers are ignored, whoever sends them. Grant does not start with a value that is not an IP address |
 | `ForwardedHeaders__KnownNetworks__0`, `__1`, ... | The networks of those proxies, in CIDR notation, such as `10.0.0.0/8`, with no host bits set (`10.0.0.1/8` is refused at startup). None by default |
+| `RateLimiting__Anonymous__PermitLimit` | How many calls a client that is not signed in may make from one address in a window, to `/api`, `/bff` and the OpenID Connect callbacks, from 1 to 1000000; default `100`. A call past it answers `429` with `Retry-After`; signed-in users are not limited. The address is the connection's, or the one a trusted proxy forwarded: behind a proxy not listed in `ForwardedHeaders`, every client shares the proxy's address, and behind a NAT every user's sign-in counts against it, so raise it there |
+| `RateLimiting__Anonymous__Window` | The window, from `00:00:01` to `01:00:00`; default `00:01:00` |
 | `DataProtection__Certificate__Path` | The RSA certificate, with its private key, that encrypts the session keys Grant keeps in its database: a PFX file, or a PEM certificate with `__KeyPath`. Required outside `Development`: Grant does not start without it |
 | `DataProtection__Certificate__KeyPath` | The certificate's PEM private key, when `__Path` is a PEM certificate |
 | `DataProtection__Certificate__Password` | The PFX's password, or the PEM key's when it is encrypted |
@@ -49,6 +51,8 @@ an account that may change the schema, then start the image with:
 | `Audit__Retention` | How long an audit record is kept, from `90.00:00:00` to `36500.00:00:00`; default `396.00:00:00` (13 months, PCI DSS asks 12) |
 | `Audit__PurgeEnabled` | `false` to stop this replica from purging the records past retention; default `true`. Several replicas may purge together |
 | `Audit__PurgeInterval` | How often the purge runs, from `00:01:00` to `7.00:00:00`; default `1.00:00:00` |
+| `Audit__CountInterval` | How long each replica counts the calls refused to clients that are not signed in (`401`) and those the rate limiter refused (`429`) before it records one `security.call.refused` per address and reason, with the count, from `00:00:10` to `01:00:00`; default `00:01:00` |
+| `Audit__CountFlushEnabled` | `false` to record those counts only when the replica stops; default `true`. For tests: leave it on in production |
 | `Audit__Streams__Webhook__Url` | Your SIEM's webhook endpoint, an `https` address; the audit trail's webhook stream is off without it. Each record is posted once recorded, signed as the notifications are ([Streaming to a SIEM](../reference/index.md#streaming-to-a-siem)). Grant never logs it |
 | `Audit__Streams__Webhook__Secret` | Its signing secret, `whsec_` then 24 to 64 random bytes in base64, from your platform's secret store; required with `__Url`. Use another secret than the notifications' |
 | `Audit__Streams__Syslog__Host` | Your Syslog collector's host name or address; the Syslog stream, RFC 5424 messages carrying OCSF 1.10 events, is off without it |

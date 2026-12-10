@@ -108,6 +108,7 @@ public sealed class SecurityEventsTests(GrantApiFactory api) : IClassFixture<Gra
         Assert.Equal(UserId.Anonymous, record.Actor);
         Assert.Equal("not signed in", record.Reason);
         AssertCall(record, "GET", "/api/inventory/databases", 401);
+        Assert.Equal(1, (int)AuditApi.DetailsOf(record)["count"]!);
     }
 
     [Fact]
@@ -203,11 +204,11 @@ public sealed class SecurityEventsTests(GrantApiFactory api) : IClassFixture<Gra
         var production = await RegisterProductionAsync();
         using var bob = api.Client("bob");
         var request = await SubmitOkAsync(bob, production);
-        using var anonymous = api.CreateClient(subject: null);
+        using var dave = api.CreateClient("dave");
         await ExecuteAsync("ALTER TABLE audit.records ADD CONSTRAINT \"CK_tests_blocked\" CHECK (false) NOT VALID");
         try
         {
-            using var byMiddleware = await anonymous.GetAsync("/api/access/requests", TestContext.Current.CancellationToken);
+            using var byMiddleware = await dave.PutAsJsonAsync("/api/inventory/environments/staging", new { kind = "non-production" }, TestContext.Current.CancellationToken);
             using var byHandler = await ActAsync(bob, request, "approve");
 
             Assert.Equal(HttpStatusCode.ServiceUnavailable, byMiddleware.StatusCode);
@@ -217,6 +218,29 @@ public sealed class SecurityEventsTests(GrantApiFactory api) : IClassFixture<Gra
         {
             await ExecuteAsync("ALTER TABLE audit.records DROP CONSTRAINT \"CK_tests_blocked\"");
         }
+    }
+
+    [Fact]
+    public async Task A_call_without_a_session_should_be_answered_even_when_the_audit_trail_cannot_be_written()
+    {
+        using var anonymous = api.CreateClient(subject: null);
+        await ExecuteAsync("ALTER TABLE audit.records ADD CONSTRAINT \"CK_tests_blocked\" CHECK (false) NOT VALID");
+        try
+        {
+            using var response = await anonymous.GetAsync("/api/access/requests", TestContext.Current.CancellationToken);
+
+            // Counted, not appended: the refusal is written with the next flush.
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            await Assert.ThrowsAnyAsync<Exception>(() => api.FlushCountedAsync());
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE audit.records DROP CONSTRAINT \"CK_tests_blocked\"");
+        }
+
+        // The tally that could not be written is kept for the next flush.
+        var record = await api.SingleAuditRecordAsync("security.call.refused");
+        Assert.Equal(1, (int)AuditApi.DetailsOf(record)["count"]!);
     }
 
     [Fact]

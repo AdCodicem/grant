@@ -23,6 +23,8 @@ builder.AddNpgsqlDataSource("grantdb");
 builder.Services.AddSingleton(TimeProvider.System);
 // The client's address and scheme from the trusted reverse proxies only, none unless configured.
 builder.Services.AddTrustedProxies();
+// Clients that are not signed in are limited per address: each refusal reaches the audit trail.
+builder.Services.AddAnonymousRateLimiting();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 builder.Services.AddSingleton<IAuditSourceAccessor, HttpAuditSourceAccessor>();
@@ -74,7 +76,9 @@ if (!app.Environment.IsDevelopment())
 // The SPA's files are public; the data behind /api is not.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimitedSignInCallbacks();
 app.UseAuthentication();
+app.UseRateLimitedAnonymousCalls();
 app.UseAuthorization();
 
 app.MapDefaultEndpoints();

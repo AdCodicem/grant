@@ -39,7 +39,7 @@ each owning one schema in Grant's PostgreSQL database; Policies and Console
 
 | Interface | Direction | Protocol, authentication |
 | --- | --- | --- |
-| Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls |
+| Browser to host | Inbound | HTTPS; `__Host-` session cookie (HttpOnly, Secure, SameSite=Strict); `X-CSRF: 1` on state-changing calls; a client that is not signed in is limited per address on `/api`, `/bff` and the OpenID Connect callbacks (`RateLimiting:Anonymous`, `429` past it), and its refusals are counted, one audit record per address and minute |
 | Reverse proxy to host | Inbound | HTTP to port 8080 behind the operator's TLS-terminating proxy; `X-Forwarded-For` and `X-Forwarded-Proto` read first in the pipeline, only from `ForwardedHeaders:KnownProxies` and `ForwardedHeaders:KnownNetworks` (validated at startup, empty by default, so the headers are ignored), for the audit's client address, the sign-in redirect's scheme and the cookie's `Secure` flag |
 | Host to the OpenID Connect provider | Outbound | HTTPS; authorization code with PKCE, client secret from the platform's secret store; every five minutes of an active session, a `refresh_token` grant at the token endpoint and a call to the userinfo endpoint with the new access token, whose answers replace the user's roles and groups; a refused or failed refresh ends the session |
 | Host to Grant's PostgreSQL | Outbound | Npgsql; an account without DDL rights; migrations run separately with a schema-owner account (one bundle per module with a schema); the Data Protection keys that encrypt session cookies, encrypted with the certificate the platform mounts (`DataProtection:Certificate:*`) |

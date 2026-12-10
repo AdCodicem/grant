@@ -15,7 +15,9 @@ TLS, #104; then the policy changes caused by the inventory, announced from its
 events and deduplicated by Access, #94; then the M03 review: the client's
 address and scheme taken from the configured reverse proxies only, an update
 of an audit record refused even under the purge's flag, and Syslog's delivery
-stated as it is, #123).
+stated as it is, #123; then the clients that are not signed in limited per
+address and their refusals counted, one record per address and minute, and
+the wait for the audit chain's lock bounded, #106).
 
 ## What is at stake
 
@@ -44,6 +46,7 @@ to production databases is a direct path to them.
 | 11 | Account takeover of a Grant user, a forged approval, or a role kept after the provider removed it | Medium, high | Authentication delegated to an identity provider with multi-factor authentication; approvals bound to an identity other than the requester's; no policy approves alone a request from someone who may change it (an owner of the database or an inventory administrator), so no one approves their own access by writing a policy ([#93](https://github.com/AdCodicem/grant/issues/93)); anti-forgery and secure cookies on the web front end; every five minutes (`Authentication:Session:RefreshInterval`) the session is refreshed at the provider and its roles and groups replaced, so a removed role or group, or a disabled account, stops counting within that interval; a refused or failed refresh ends the session (fail closed), and a session lasts 12 hours at most however active ([#56](https://github.com/AdCodicem/grant/issues/56)); the cookie, which carries the provider's tokens, is encrypted with Data Protection keys kept in the `identity` schema, themselves encrypted at rest with an RSA certificate the platform provides, without which Grant does not start outside development: a copy of the database or of its backups does not decrypt sessions ([#57](https://github.com/AdCodicem/grant/issues/57)) |
 | 12 | Notifications leak, spoof or are forged: a request's reason or a comment reaches the wrong people, a receiver acts on a forged webhook, or a name turns into markup in an email | Low, medium | Recipients come from the database's owners and the people directory only, never from a request; the requester never hears of their own submission, no one of what they did; emails are plain text, so no name, reason or comment becomes markup (a mail reader may still show a URL in a reason or a comment as a link: a residual risk, below); webhooks go only to the endpoint the operator configured, over HTTPS, without following redirects, signed with HMAC-SHA256 under the operator's secret (Standard Webhooks), with a timestamp that receivers check against replays and an identifier that lets them drop duplicates; the SMTP password and the webhook secret come from the platform's secret store, are never logged and never reach the outbox; the webhook URL, a receiver's only credential when it checks no signature, is never logged either (traces exported over OTLP record the address of outgoing calls); SMTP credentials are refused without TLS; a delivery's last error keeps the exception's message, never the message's content |
 | 13 | A caller forges the client address in the audit trail, or a scheme that changes the sign-in redirect or the cookie's `Secure` flag | Medium, medium | `X-Forwarded-For` and `X-Forwarded-Proto` are honored only from the proxies and networks the operator lists in `ForwardedHeaders` (none by default), validated at startup, and replace whatever `ASPNETCORE_FORWARDEDHEADERS_ENABLED` would trust; the chain is walked back only while the sender is a trusted proxy, so an address a caller writes itself ahead of the proxy's is never the one recorded; integration tests show a forwarded address from an unknown sender ignored ([#123](https://github.com/AdCodicem/grant/issues/123)) |
+| 14 | Audit trail exhaustion, denial of service through refused calls: a client that is not signed in repeats calls that are refused, or forged sign-in callbacks, so that each takes a pooled connection and waits on the chain's single lock, exhausting PostgreSQL's connections for every user and filling the trail with records kept 13 months | Medium, medium | Clients that are not signed in are limited per address (`RateLimiting:Anonymous`, 100 calls a minute by default, validated at startup) on `/api`, `/bff` and the OpenID Connect callbacks, before authorization runs: past the limit they get `429`; signed-in users are not limited; a refused call from a client that is not signed in (`401`) and a call the limiter refused (`429`) touch no database: each replica counts them in memory and records one `security.call.refused` per address and reason every `Audit:CountInterval` (a minute), with the count, and past 10,000 addresses one record for the others, so appends stay bounded whatever the number of calls or addresses; an append waits 15 seconds at most for the chain's lock (`lock_timeout`), then fails, so a burst cannot hold connections indefinitely; a signed-in user's refusals are still recorded one by one; integration tests show a burst answered `429` past the limit, two counted records, and a signed-in user served during it ([#106](https://github.com/AdCodicem/grant/issues/106)) |
 
 ## Attack surface and critical paths
 
@@ -124,6 +127,13 @@ Every way untrusted input reaches code that runs with someone's privileges.
   kind's policy when it hears of it, so a database moved out of an environment
   before its reclassification is relayed is not counted among its databases
   (#94).
+- The rate limiter keys on the client address: clients behind one NAT, or
+  behind a proxy not listed in `ForwardedHeaders`, share one budget, and an
+  attacker with many addresses gets one budget each. Its windows run on the
+  system clock. A signed-in user is not limited, and each of their refusals
+  (`403`) is still appended one by one. Counted refusals live in the replica's
+  memory until written: a replica that crashes loses up to one interval of
+  them, and a counted call is served even when the trail cannot be written.
 - The application's own controls (rows 7 to 11) are design goals while the
   application is being built; each is reviewed again when the component that
   implements it lands, with `/security:harden`.

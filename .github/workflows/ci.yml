@@ -321,6 +321,12 @@ jobs:
           fail-build: true
           output-format: sarif
 
+      # The findings in the log too, for whoever cannot read code scanning.
+      - if: ${{ !cancelled() && steps.scan.outputs.sarif != '' }}
+        env:
+          SARIF: ${{ steps.scan.outputs.sarif }}
+        run: jq -r '.runs[].results[] | "\(.level) \(.ruleId) \(.message.text)"' "$SARIF"
+
       # A pull request from a fork gets a read-only token: it cannot upload,
       # and the scan result still decides the job.
       - if: >-

@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Grant.Identity.Persistence;
+using Grant.SharedKernel.Auditing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Grant.IntegrationTests.Identity;
 
@@ -50,6 +54,26 @@ public sealed class SessionRefreshTests(GrantApiFactory api) : IClassFixture<Gra
         people.Should().ContainSingle();
         people[0].GetProperty("name").GetString().Should().Be("Alice Martin");
         people[0].GetProperty("email").GetString().Should().Be("alice@example.com");
+    }
+
+    [Fact]
+    public async Task SignIn_and_refresh_should_order_the_person_by_when_the_provider_issued_the_claims()
+    {
+        // The ID token's iat counts whole seconds: what the host handled later than that shows.
+        api.Clock.Advance(TimeSpan.FromMilliseconds(600));
+        using var browser = new Browser(api);
+        await browser.SignInAsync(api.Provider, Alice.Subject);
+        var signedIn = await ClaimsIssuedAtAsync(Alice.Subject);
+        api.Clock.Advance(RefreshInterval);
+        using (var refreshed = await browser.GetAsync("/bff/user"))
+        {
+            refreshed.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var refreshedAt = await ClaimsIssuedAtAsync(Alice.Subject);
+
+        signedIn.Should().Be(GrantApiFactory.Now);
+        refreshedAt.Should().Be(GrantApiFactory.Now + RefreshInterval);
     }
 
     [Fact]
@@ -211,6 +235,14 @@ public sealed class SessionRefreshTests(GrantApiFactory api) : IClassFixture<Gra
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var people = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         return [.. people.EnumerateArray()];
+    }
+
+    private async Task<DateTimeOffset> ClaimsIssuedAtAsync(string subject)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var person = await db.People.AsNoTracking().SingleAsync(person => person.Subject == UserId.Create(subject), TestContext.Current.CancellationToken);
+        return person.ClaimsIssuedAt;
     }
 
     private static string?[] Values(JsonElement user, string property)

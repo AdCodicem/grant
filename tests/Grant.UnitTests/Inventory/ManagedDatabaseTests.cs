@@ -9,6 +9,8 @@ namespace Grant.UnitTests.Inventory;
 public sealed class ManagedDatabaseTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+    private static readonly InventoryChange Change = new(UserId.Create("alice"), Now);
+    private static readonly DeploymentEnvironment Production = DeploymentEnvironment.Define(EnvironmentName.Create("production"), EnvironmentKind.Production, Change);
 
     [Fact]
     public void Register_should_keep_the_given_values()
@@ -19,14 +21,15 @@ public sealed class ManagedDatabaseTests
             id,
             DatabaseName.Create("Sales"),
             DatabaseEngine.SqlServer,
-            EnvironmentName.Create("production"),
+            Production,
             DatabaseHosting.SelfManaged,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(1433),
             CatalogName.Create("sales"),
             connectionSecret: null,
             DatabaseOwners.Create([UserId.Create("carol")], []),
-            OfferedProfiles.Create([AccessProfile.Write, AccessProfile.Read]));
+            OfferedProfiles.Create([AccessProfile.Write, AccessProfile.Read]),
+            Change);
 
         database.Id.Should().Be(id);
         database.Engine.Should().Be(DatabaseEngine.SqlServer);
@@ -41,7 +44,7 @@ public sealed class ManagedDatabaseTests
     {
         var database = Sales();
 
-        database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin, AccessProfile.Write]));
+        database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin, AccessProfile.Write]), Change);
 
         database.Profiles.Should().Equal(AccessProfile.Write, AccessProfile.Admin);
         database.OfferedProfiles.Offers(AccessProfile.Read).Should().BeFalse();
@@ -53,7 +56,7 @@ public sealed class ManagedDatabaseTests
         var database = Sales();
         var owners = DatabaseOwners.Create([UserId.Create("dave")], [GroupName.Create("sales-dba")]);
 
-        database.ChangeOwners(owners);
+        database.ChangeOwners(owners, Change);
 
         database.Owners.Should().Be(owners);
     }
@@ -65,14 +68,15 @@ public sealed class ManagedDatabaseTests
             DatabaseId.New(Now),
             DatabaseName.Create("Sales"),
             (DatabaseEngine)42,
-            EnvironmentName.Create("production"),
+            Production,
             DatabaseHosting.SelfManaged,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
             connectionSecret: null,
             DatabaseOwners.None,
-            OfferedProfiles.Create([AccessProfile.Read]));
+            OfferedProfiles.Create([AccessProfile.Read]),
+            Change);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("engine");
     }
@@ -84,14 +88,15 @@ public sealed class ManagedDatabaseTests
             DatabaseId.New(Now),
             DatabaseName.Create("Sales"),
             DatabaseEngine.PostgreSql,
-            EnvironmentName.Create("production"),
+            Production,
             (DatabaseHosting)42,
             HostName.Create("sales-db.internal.example"),
             PortNumber.Create(5432),
             CatalogName.Create("sales"),
             connectionSecret: null,
             DatabaseOwners.None,
-            OfferedProfiles.Create([AccessProfile.Read]));
+            OfferedProfiles.Create([AccessProfile.Read]),
+            Change);
 
         register.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
     }
@@ -110,12 +115,13 @@ public sealed class ManagedDatabaseTests
         DatabaseId.New(Now),
         DatabaseName.Create("Sales"),
         DatabaseEngine.PostgreSql,
-        EnvironmentName.Create("production"),
+        Production,
         DatabaseHosting.SelfManaged,
         HostName.Create("sales-db.internal.example"),
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
         connectionSecret: null,
         DatabaseOwners.None,
-        OfferedProfiles.Create([AccessProfile.Read]));
+        OfferedProfiles.Create([AccessProfile.Read]),
+        Change);
 }

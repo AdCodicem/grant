@@ -313,6 +313,28 @@ otherwise the first sequence number that breaks, a record altered or the gap a
 removed one left. The database refuses every update, truncate and delete of the
 records, but the purge's.
 
+### Recorded actions
+
+Each action has a stable name, `<module>.<resource>.<verb>`, kept in the
+record's `action`. Its `details` hold the fields listed; no record holds a
+secret or a credential, only the name of the secret that holds one.
+
+| Action | Category | Targets | Details |
+| --- | --- | --- | --- |
+| **Inventory** | | | |
+| `inventory.environment.defined` | `change` | environment | `name`, `kind` |
+| `inventory.environment.reclassified` | `change` | environment | `name`, `previousKind`, `kind` |
+| `inventory.database.registered` | `change` | database, environment | `databaseId`, `name`, `engine`, `environment`, `environmentKind`, `hosting`, `host`, `port`, `catalog`, `connectionSecret`, `ownerUsers`, `ownerGroups`, `profiles` |
+| `inventory.database.edited` | `change` | database, environments | `databaseId`, `environment`, `previousEnvironment` when it moved, and each changed field among `name`, `hosting`, `host`, `port`, `catalog`, `connectionSecret` as `{ "previous", "current" }` |
+| `inventory.database.moved` | `change` | database, both environments | `databaseId`, `previousEnvironment`, `previousKind`, `environment`, `kind` |
+| `inventory.database.owners-changed` | `change` | database, environment | `databaseId`, `environment`, `previousOwnerUsers`, `previousOwnerGroups`, `ownerUsers`, `ownerGroups` |
+| `inventory.database.profiles-changed` | `change` | database, environment | `databaseId`, `environment`, `previousProfiles`, `profiles` |
+| `inventory.database.retired` | `change` | database, environment | `databaseId`, `name`, `environment` |
+| `inventory.database.connection-checked` | `privileged` | database | `databaseId`, `engine`, `host`, `port`, `catalog`, `connectionSecret`, `result` (the check's outcome), `serverVersion`; `succeeded`, or `failed` for any other result |
+
+A change that changes nothing (the same kind, the same owners) and a change
+that is refused (`400`, `409`, `412`, `428`) record nothing.
+
 ## Session (backend for frontend)
 
 | Method | Route | Does |

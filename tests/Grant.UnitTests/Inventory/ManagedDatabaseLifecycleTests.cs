@@ -9,6 +9,9 @@ namespace Grant.UnitTests.Inventory;
 public sealed class ManagedDatabaseLifecycleTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+    private static readonly InventoryChange Change = new(UserId.Create("alice"), Now);
+    private static readonly DeploymentEnvironment Production = DeploymentEnvironment.Define(EnvironmentName.Create("production"), EnvironmentKind.Production, Change);
+    private static readonly DeploymentEnvironment Staging = DeploymentEnvironment.Define(EnvironmentName.Create("staging"), EnvironmentKind.NonProduction, Change);
 
     [Fact]
     public void Edit_should_change_every_attribute_but_the_engine()
@@ -17,12 +20,14 @@ public sealed class ManagedDatabaseLifecycleTests
 
         database.Edit(
             DatabaseName.Create("Sales (EU)"),
-            EnvironmentName.Create("staging"),
+            Production,
+            Staging,
             DatabaseHosting.AmazonRds,
             HostName.Create("sales.cluster.eu-west-1.rds.amazonaws.com"),
             PortNumber.Create(5433),
             CatalogName.Create("sales_eu"),
-            SecretName.Create("sales-eu"));
+            SecretName.Create("sales-eu"),
+            Change);
 
         database.Name.Should().Be(DatabaseName.Create("Sales (EU)"));
         database.Environment.Should().Be(EnvironmentName.Create("staging"));
@@ -39,7 +44,7 @@ public sealed class ManagedDatabaseLifecycleTests
     {
         var database = Sales();
 
-        var edit = () => database.Edit(database.Name, database.Environment, (DatabaseHosting)9, database.Host, database.Port, database.Catalog, null);
+        var edit = () => database.Edit(database.Name, Production, Production, (DatabaseHosting)9, database.Host, database.Port, database.Catalog, null, Change);
 
         edit.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("hosting");
     }
@@ -49,7 +54,7 @@ public sealed class ManagedDatabaseLifecycleTests
     {
         var database = Sales();
 
-        database.Retire(Now);
+        database.Retire(Change);
 
         database.IsRetired.Should().BeTrue();
         database.RetiredAt.Should().Be(Now);
@@ -68,9 +73,9 @@ public sealed class ManagedDatabaseLifecycleTests
     public void Edit_should_throw_when_database_is_retired()
     {
         var database = Sales();
-        database.Retire(Now);
+        database.Retire(Change);
 
-        var edit = () => database.Edit(DatabaseName.Create("Other"), database.Environment, database.Hosting, database.Host, database.Port, database.Catalog, null);
+        var edit = () => database.Edit(DatabaseName.Create("Other"), Production, Production, database.Hosting, database.Host, database.Port, database.Catalog, null, Change);
 
         edit.Should().Throw<InvalidOperationException>();
         database.Name.Should().Be(DatabaseName.Create("Sales"));
@@ -80,9 +85,9 @@ public sealed class ManagedDatabaseLifecycleTests
     public void ChangeOwners_should_throw_when_database_is_retired()
     {
         var database = Sales();
-        database.Retire(Now);
+        database.Retire(Change);
 
-        var change = () => database.ChangeOwners(DatabaseOwners.Create([UserId.Create("mallory")], []));
+        var change = () => database.ChangeOwners(DatabaseOwners.Create([UserId.Create("mallory")], []), Change);
 
         change.Should().Throw<InvalidOperationException>();
         database.Owners.IsEmpty.Should().BeTrue();
@@ -92,9 +97,9 @@ public sealed class ManagedDatabaseLifecycleTests
     public void ChangeProfiles_should_throw_when_database_is_retired()
     {
         var database = Sales();
-        database.Retire(Now);
+        database.Retire(Change);
 
-        var change = () => database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin]));
+        var change = () => database.ChangeProfiles(OfferedProfiles.Create([AccessProfile.Admin]), Change);
 
         change.Should().Throw<InvalidOperationException>();
         database.Profiles.Should().Equal(AccessProfile.Read);
@@ -104,9 +109,9 @@ public sealed class ManagedDatabaseLifecycleTests
     public void Retire_should_throw_when_database_is_already_retired()
     {
         var database = Sales();
-        database.Retire(Now);
+        database.Retire(Change);
 
-        var retire = () => database.Retire(Now.AddDays(1));
+        var retire = () => database.Retire(Change with { At = Now.AddDays(1) });
 
         retire.Should().Throw<InvalidOperationException>();
         database.RetiredAt.Should().Be(Now);
@@ -116,12 +121,13 @@ public sealed class ManagedDatabaseLifecycleTests
         DatabaseId.New(Now),
         DatabaseName.Create("Sales"),
         DatabaseEngine.PostgreSql,
-        EnvironmentName.Create("production"),
+        Production,
         DatabaseHosting.SelfManaged,
         HostName.Create("sales-db.internal.example"),
         PortNumber.Create(5432),
         CatalogName.Create("sales"),
         connectionSecret: null,
         DatabaseOwners.None,
-        OfferedProfiles.Create([AccessProfile.Read]));
+        OfferedProfiles.Create([AccessProfile.Read]),
+        Change);
 }

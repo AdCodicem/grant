@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 
 import type { AccessRequest, DatabasePolicy, KindPolicy } from "../api/access";
+import type { AuditRecord } from "../api/audit";
 import type { Person } from "../api/identity";
 import type { DatabaseDetails, DatabaseSummary } from "../api/inventory";
 import type { SessionUser } from "../api/session";
@@ -42,6 +43,14 @@ export const owner: SessionUser = {
   subject: "carol",
   name: "Carol Owner",
   roles: [],
+  groups: [],
+};
+
+/** An auditor: reads the whole audit trail, changes nothing. */
+export const auditor: SessionUser = {
+  subject: "erin",
+  name: "Erin Auditor",
+  roles: ["grant-auditor"],
   groups: [],
 };
 
@@ -190,6 +199,54 @@ export const activeGrant: AccessRequest = {
     },
   ],
   version: "902",
+};
+
+/** Alice's edit of the sales database: its host changed. */
+export const editRecord: AuditRecord = {
+  sequence: 42,
+  eventId: "0194f0c2-eeee-7c1e-9a2f-000000000042",
+  occurredAt: "2026-12-09T10:00:00Z",
+  recordedAt: "2026-12-09T10:00:01Z",
+  actor: "alice",
+  action: "inventory.database.edited",
+  category: "change",
+  outcome: "succeeded",
+  targets: [
+    { type: "database", id: sales.id },
+    { type: "environment", id: "production" },
+  ],
+  reason: null,
+  details: {
+    databaseId: sales.id,
+    environment: "production",
+    host: {
+      previous: "old-sales.internal.example",
+      current: "sales-db.internal.example",
+    },
+  },
+  clientAddress: "203.0.113.7",
+  userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
+  traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+  previousHash: "a".repeat(64),
+  hash: "b".repeat(64),
+};
+
+/** Bob's refused call, the newest record. */
+export const refusedRecord: AuditRecord = {
+  ...editRecord,
+  sequence: 43,
+  eventId: "0194f0c2-eeee-7c1e-9a2f-000000000043",
+  occurredAt: "2026-12-09T11:00:00Z",
+  recordedAt: "2026-12-09T11:00:00Z",
+  actor: "bob",
+  action: "security.call.refused",
+  category: "security",
+  outcome: "refused",
+  targets: [],
+  reason: "not allowed",
+  details: { method: "PUT", path: "/api/access/policies", status: 403 },
+  previousHash: "b".repeat(64),
+  hash: "c".repeat(64),
 };
 
 /** The answer the fake host gives a people directory call. */

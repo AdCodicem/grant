@@ -79,6 +79,14 @@ export function Layout() {
             <Button
               variant="subtle"
               size="xs"
+              component={NavLink}
+              to="/activity"
+            >
+              My activity
+            </Button>
+            <Button
+              variant="subtle"
+              size="xs"
               onClick={() => void handleSignOut()}
             >
               Sign out
@@ -132,6 +140,7 @@ function MainNav({
           )}
         </NavLink>
         {isInventoryAdministrator && <NavLink to="/policies">Policies</NavLink>}
+        <NavLink to="/audit">Audit trail</NavLink>
       </Group>
     </nav>
   );

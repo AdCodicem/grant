@@ -29,21 +29,21 @@
     <PackageVersion Include="AdCodicem.ValueObjects.OpenApi" Version="0.3.0" />
     <PackageVersion Include="Mediator.Abstractions" Version="3.0.2" />
     <PackageVersion Include="Mediator.SourceGenerator" Version="3.0.2" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.2" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.4" />
   </ItemGroup>
 
   <ItemGroup Label="Data">
     <PackageVersion Include="Aspire.Npgsql" Version="17.0.1" />
     <!-- The Data Protection keys that encrypt sessions, kept in the identity schema (M02). -->
-    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <!-- The SQL Server driver: the connection check (M01), then accounts on SQL Server (M04). -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Pinned above the 10.0.15 that Microsoft.Data.SqlClient 8.0.0 brings, for GHSA-jhxf-6qff-p2jg. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
   </ItemGroup>
 
@@ -54,15 +54,15 @@
 
   <ItemGroup Label="Service defaults">
     <!-- Telemetry, health checks, resilience and logging shared by every host. -->
-    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
-    <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.3.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.3.1" />
   </ItemGroup>
 
   <ItemGroup Label="Aspire AppHost">
@@ -76,15 +76,15 @@
 
   <ItemGroup Label="Tests">
     <!-- xUnit v3 runs on Microsoft.Testing.Platform; no Microsoft.NET.Test.Sdk is needed. -->
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="AdCodicem.ValueObjects.Bogus" Version="0.3.0" />
     <PackageVersion Include="AdCodicem.ValueObjects.Testing" Version="0.3.0" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />

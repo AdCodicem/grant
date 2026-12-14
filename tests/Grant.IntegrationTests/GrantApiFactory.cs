@@ -1,5 +1,6 @@
 using System.Globalization;
 using Grant.Access.Features.Notifications;
+using Grant.Audit.Features.CountEntries;
 using Grant.IntegrationTests.Access;
 using Grant.IntegrationTests.Identity;
 using Grant.SharedKernel.Messaging;
@@ -39,6 +40,12 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     /// <summary>The operator's webhook endpoint, as the host is configured with it.</summary>
     public const string WebhookUrl = "https://hooks.example.test/grant";
+
+    /// <summary>The reverse proxy the host trusts, by its address.</summary>
+    public const string TrustedProxy = "192.0.2.10";
+
+    /// <summary>The network of reverse proxies the host trusts.</summary>
+    public const string TrustedNetwork = "198.51.100.0/24";
 
     private const string TestOrCookieScheme = "TestOrCookie";
 
@@ -119,6 +126,9 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             ALTER TABLE audit.anchor DISABLE TRIGGER USER;
             TRUNCATE audit.records;
             TRUNCATE audit.stream_cursors;
+            ALTER TABLE audit.purges DISABLE TRIGGER USER;
+            TRUNCATE audit.purges;
+            ALTER TABLE audit.purges ENABLE TRIGGER USER;
             UPDATE audit.anchor SET "Sequence" = 0, "Hash" = repeat('0', 64), "PurgedAt" = NULL;
             ALTER TABLE audit.records ENABLE TRIGGER USER;
             ALTER TABLE audit.anchor ENABLE TRIGGER USER;
@@ -128,6 +138,7 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
             await reset.ExecuteNonQueryAsync();
         }
 
+        Services.GetRequiredService<AuditCounter>().Clear();
         // AdjustTime, not SetUtcNow: a test may have moved the clock forward.
         Clock.AdjustTime(Now);
         Provider.Reset();
@@ -165,6 +176,11 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         // Tests relay the outboxes and purge the audit trail themselves, when they choose.
         builder.UseSetting("Outbox:RelayEnabled", "false");
         builder.UseSetting("Audit:PurgeEnabled", "false");
+        // Tests write the counted refusals themselves (AuditApi.AuditRecordsAsync does).
+        builder.UseSetting("Audit:CountFlushEnabled", "false");
+        // Every call of the test server without a remote address header shares one partition:
+        // lowering the limit is the rate limiting tests' business.
+        builder.UseSetting("RateLimiting:Anonymous:PermitLimit", "1000000");
         builder.UseSetting("Notifications:BaseUrl", BaseUrl);
         builder.UseSetting("Notifications:Email:Host", "127.0.0.1");
         builder.UseSetting("Notifications:Email:Port", Smtp.Port.ToString(CultureInfo.InvariantCulture));
@@ -172,10 +188,15 @@ public sealed class GrantApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Notifications:Email:From", "grant@example.test");
         builder.UseSetting("Notifications:Webhook:Url", WebhookUrl);
         builder.UseSetting("Notifications:Webhook:Secret", Webhooks.Secret);
+        builder.UseSetting("ForwardedHeaders:KnownProxies:0", TrustedProxy);
+        builder.UseSetting("ForwardedHeaders:KnownNetworks:0", TrustedNetwork);
 
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // The test server has no connection: a call names the address it comes from, ahead of
+            // any other startup filter (ASPNETCORE_FORWARDEDHEADERS_ENABLED adds one).
+            services.Insert(0, ServiceDescriptor.Singleton<IStartupFilter, RemoteAddressStartupFilter>());
             // The test events of Grant.IntegrationTests.Messaging, for the audit trail's tests.
             services.AddIntegrationEvents(typeof(Messaging.ThingRenamed).Assembly);
             services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(Webhooks.CreateHandler);

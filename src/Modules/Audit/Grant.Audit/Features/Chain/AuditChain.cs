@@ -8,10 +8,15 @@ namespace Grant.Audit.Features.Chain;
 /// <summary>
 /// Appends records at the end of the chain, one at a time: under the chain's advisory lock, it
 /// reads the last record (or the anchor), links the new one to its hash and saves it, so the
-/// sequence has no gap and the chain no fork, whatever the number of replicas.
+/// sequence has no gap and the chain no fork, whatever the number of replicas. An append waits
+/// for the lock <see cref="LockTimeout"/> at most, then fails: a burst of appends cannot hold
+/// pooled connections indefinitely.
 /// </summary>
 public sealed class AuditChain(AuditDbContext db, TimeProvider clock)
 {
+    /// <summary>How long an append waits for the chain's lock before it fails, as PostgreSQL's <c>lock_timeout</c>.</summary>
+    public const string LockTimeout = "15s";
+
     /// <summary>
     /// Appends <paramref name="draft"/>; answers <see langword="false"/> when its action was already
     /// recorded, which delivery at least once allows.
@@ -20,6 +25,8 @@ public sealed class AuditChain(AuditDbContext db, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(draft);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // For this transaction only: the pooled connection goes back with its default.
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {LockTimeout}, true)", cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AuditChainLock.Key})", cancellationToken);
         if (await db.Records.AnyAsync(record => record.EventId == draft.EventId, cancellationToken))
         {

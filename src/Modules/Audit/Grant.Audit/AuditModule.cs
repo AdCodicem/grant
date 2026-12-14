@@ -1,5 +1,6 @@
 using Grant.Audit.Contracts;
 using Grant.Audit.Features.Chain;
+using Grant.Audit.Features.CountEntries;
 using Grant.Audit.Features.PurgeRecords;
 using Grant.Audit.Features.ReadRecords;
 using Grant.Audit.Features.RecordEvents;
@@ -43,7 +44,7 @@ public static class AuditModule
 
     /// <summary>
     /// Registers the module: data access, the chain, the subscriber that records every integration
-    /// event, the direct trail, the retention purge, the streams to a SIEM and the authorization policy.
+    /// event, the direct trail, the counter of repeated entries, the retention purge, the streams to a SIEM and the authorization policy.
     /// </summary>
     public static IServiceCollection AddAuditModule(this IServiceCollection services)
     {
@@ -54,6 +55,9 @@ public static class AuditModule
             .ValidateOnStart();
         services.AddScoped<AuditChain>();
         services.AddScoped<IAuditTrail, DirectAuditTrail>();
+        services.AddSingleton<AuditCounter>();
+        services.AddSingleton<IAuditCounter>(provider => provider.GetRequiredService<AuditCounter>());
+        services.AddHostedService<AuditCounterFlusher>();
         services.AddIntegrationEvents();
         services.AddScoped<IIntegrationEventSubscriber<IntegrationEvent>, RecordIntegrationEvents>();
         services.AddHostedService<AuditPurger>();

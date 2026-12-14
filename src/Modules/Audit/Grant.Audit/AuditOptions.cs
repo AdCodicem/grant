@@ -22,4 +22,17 @@ public sealed class AuditOptions
     /// <summary>How often the purge runs: daily unless set.</summary>
     [Range(typeof(TimeSpan), "00:01:00", "7.00:00:00")]
     public TimeSpan PurgeInterval { get; set; } = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// How long counted entries (anonymous calls refused, calls the rate limiter refused) are
+    /// counted before one record per client address is written: a minute unless set.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:10", "01:00:00")]
+    public TimeSpan CountInterval { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Whether counted entries are written every <see cref="CountInterval"/>; on unless set. Off, they
+    /// are written only when the host stops: for tests, which write them when they choose.
+    /// </summary>
+    public bool CountFlushEnabled { get; set; } = true;
 }

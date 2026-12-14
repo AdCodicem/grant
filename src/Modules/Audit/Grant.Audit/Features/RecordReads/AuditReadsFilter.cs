@@ -11,7 +11,9 @@ namespace Grant.Audit.Features.RecordReads;
 /// <summary>
 /// Records every read of the API once it is answered and before its answer is sent: at the
 /// <see cref="AuditLevel.Reads"/> level every <c>GET</c>, at every level the reads of the audit
-/// trail itself. A read Grant cannot record is not served: the call answers <c>503</c>.
+/// trail itself. A read Grant cannot record is not served: the call answers <c>503</c>. A read
+/// refused <c>401</c> or <c>403</c> is not recorded here: the host records every refused call
+/// once, as <c>security.call.refused</c>, at every level.
 /// </summary>
 public sealed partial class AuditReadsFilter(
     IAuditTrail trail,
@@ -37,7 +39,12 @@ public sealed partial class AuditReadsFilter(
         }
 
         var result = await next(context);
-        var status = StatusOf(result);
+        var status = HttpResultStatus.Of(result);
+        if (HttpResultStatus.IsRefusal(status))
+        {
+            return result;
+        }
+
         try
         {
             await trail.AppendAsync(Entry(http, module, status), http.RequestAborted);
@@ -76,16 +83,6 @@ public sealed partial class AuditReadsFilter(
         };
     }
 
-    private static int StatusOf(object? result)
-    {
-        while (result is INestedHttpResult nested)
-        {
-            result = nested.Result;
-        }
-
-        return (result as IStatusCodeHttpResult)?.StatusCode ?? StatusCodes.Status200OK;
-    }
-
     private static string ModuleOf(PathString path)
     {
         var segments = (path.Value ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -111,12 +108,7 @@ public sealed partial class AuditReadsFilter(
         return targets;
     }
 
-    private static AuditOutcome OutcomeOf(int status) => status switch
-    {
-        < 400 => AuditOutcome.Succeeded,
-        StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden => AuditOutcome.Refused,
-        _ => AuditOutcome.Failed,
-    };
+    private static AuditOutcome OutcomeOf(int status) => status < 400 ? AuditOutcome.Succeeded : AuditOutcome.Failed;
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The read of {Path} could not be recorded in the audit trail; it answers 503.")]
     private partial void LogReadNotRecorded(Exception exception, string? path);

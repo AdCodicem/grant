@@ -53,4 +53,11 @@ public enum ConnectionCheckOutcome
     /// <summary>Any other failure; the logs say more.</summary>
     [JsonStringEnumMemberName("failed")]
     Failed = 8,
+
+    /// <summary>
+    /// The call was cancelled while the check ran, once it may have used the credential. Only the
+    /// audit trail holds it: the call that was cancelled answers nothing.
+    /// </summary>
+    [JsonStringEnumMemberName("cancelled")]
+    Cancelled = 10,
 }

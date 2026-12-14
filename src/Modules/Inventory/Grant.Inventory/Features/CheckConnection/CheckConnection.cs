@@ -26,7 +26,8 @@ public union CheckConnectionOutcome(ConnectionCheckResult, DatabaseNotFound, Dat
 
 /// <summary>
 /// Handles <see cref="CheckConnection"/>. Every check of a governed database is a use of Grant's
-/// privileged credential, recorded whatever it found: it publishes its result and saves nothing else.
+/// privileged credential, recorded whatever ends it (<see cref="PrivilegedUse"/>): it publishes its
+/// result and saves nothing else.
 /// </summary>
 public sealed class CheckConnectionHandler(
     InventoryDbContext db,
@@ -55,18 +56,35 @@ public sealed class CheckConnectionHandler(
             return new DatabaseRetired();
         }
 
-        var probe = await ProbeAsync(command.Id, database, cancellationToken);
-        var result = new ConnectionCheckResult(probe.Outcome, probe.ServerVersion, timeProvider.GetUtcNow());
+        // Recorded whatever ends the check, even a cancelled call or an exception the checkers do
+        // not classify, and not served unless it is recorded: a save that fails fails the call.
+        return await PrivilegedUse.RunAsync(
+            async token =>
+            {
+                var probe = await ProbeAsync(command.Id, database, token);
+                return new ConnectionCheckResult(probe.Outcome, probe.ServerVersion, timeProvider.GetUtcNow());
+            },
+            interruption => new ConnectionCheckResult(
+                interruption == PrivilegedUseInterruption.Cancelled ? ConnectionCheckOutcome.Cancelled : ConnectionCheckOutcome.Failed,
+                null,
+                timeProvider.GetUtcNow()),
+            (result, token) => RecordAsync(command.Id, database, result, token),
+            timeProvider,
+            cancellationToken);
+    }
+
+    private async Task RecordAsync(DatabaseId id, CheckedDatabase database, ConnectionCheckResult result, CancellationToken cancellationToken)
+    {
         db.Publish(
             new DatabaseConnectionCheckedEvent(
-                command.Id,
+                id,
                 database.Engine,
                 database.Host,
                 database.Port,
                 database.Catalog.Value,
                 database.ConnectionSecret,
-                probe.Outcome,
-                probe.ServerVersion)
+                result.Outcome,
+                result.ServerVersion)
             {
                 Id = Guid.CreateVersion7(result.CheckedAt),
                 Actor = actor.Id,
@@ -74,10 +92,7 @@ public sealed class CheckConnectionHandler(
                 Source = callSources?.Current,
             },
             eventTypes);
-
-        // The check is not served unless it is recorded: a save that fails fails the call.
         await db.SaveChangesAsync(cancellationToken);
-        return result;
     }
 
     private async Task<ConnectionProbe> ProbeAsync(DatabaseId id, CheckedDatabase database, CancellationToken cancellationToken)

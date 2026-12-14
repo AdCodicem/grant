@@ -4,6 +4,7 @@ using Grant.Access;
 using Grant.Audit;
 using Grant.Credentials;
 using Grant.Host.Authentication;
+using Grant.Host.Networking;
 using Grant.Identity;
 using Grant.Inventory;
 using Grant.SharedKernel.Auditing;
@@ -20,6 +21,10 @@ builder.AddServiceDefaults();
 builder.AddNpgsqlDataSource("grantdb");
 
 builder.Services.AddSingleton(TimeProvider.System);
+// The client's address and scheme from the trusted reverse proxies only, none unless configured.
+builder.Services.AddTrustedProxies();
+// Clients that are not signed in are limited per address: each refusal reaches the audit trail.
+builder.Services.AddAnonymousRateLimiting();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 builder.Services.AddSingleton<IAuditSourceAccessor, HttpAuditSourceAccessor>();
@@ -30,6 +35,8 @@ builder.Services.AddSingleton<IConnectionSecretStore, ConfigurationConnectionSec
 builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
 builder.Services.AddProblemDetails();
+// A security event the audit trail cannot record answers 503, not 500.
+builder.Services.AddExceptionHandler<Grant.Host.Auditing.SecurityEventNotRecordedHandler>();
 builder.Services.AddValueObjectHttpProblemDetails();
 // A refused JSON body reaches the value-object problem details instead of a bare 400.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
@@ -57,6 +64,8 @@ builder.Services
 
 var app = builder.Build();
 
+// First: everything after it, the audit's client address included, sees the client's view.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
@@ -67,7 +76,9 @@ if (!app.Environment.IsDevelopment())
 // The SPA's files are public; the data behind /api is not.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimitedSignInCallbacks();
 app.UseAuthentication();
+app.UseRateLimitedAnonymousCalls();
 app.UseAuthorization();
 
 app.MapDefaultEndpoints();
@@ -76,6 +87,8 @@ app.MapBffEndpoints();
 var api = app.MapGroup(ModuleEndpoints.ApiPrefix)
     .WithValueObjectProblemDetails()
     .AddEndpointFilter<CsrfHeaderFilter>()
+    // Outside the reads filter: a refused call is recorded once, as security.call.refused.
+    .AddEndpointFilter<Grant.Host.Auditing.RefusedCallFilter>()
     .AddEndpointFilter<Grant.Audit.Features.RecordReads.AuditReadsFilter>();
 api.MapInventoryEndpoints();
 api.MapAccessEndpoints();

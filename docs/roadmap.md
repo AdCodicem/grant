@@ -25,7 +25,7 @@ Indicative size: **S** ≈ one session, **M** ≈ two or three, **L** ≈ a hand
 | M00 | Market study | M | — | done |
 | M01 | Database inventory | M | M00 | done |
 | M02 | Access requests and approvals | L | M01 | done |
-| M03 | Audit trail | L | M02 | in progress |
+| M03 | Audit trail | L | M02 | done |
 | M04 | Short-lived database accounts | L | M02, M03 | to do |
 | M05 | Statement audit from the engines | M | M04 | to do |
 | M06 | Break-glass access | S | M04 | to do |

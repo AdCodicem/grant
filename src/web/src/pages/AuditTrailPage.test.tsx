@@ -271,4 +271,217 @@ describe("AuditTrailPage", () => {
       await screen.findByText("The records could not be listed"),
     ).toBeInTheDocument();
   });
+
+  it("says when no record is there yet", async () => {
+    renderApp("/audit", auditor, [
+      auditRecords({ first: { items: [], nextCursor: null } }),
+    ]);
+
+    expect(await screen.findByText("No record yet.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Clear the filters" }),
+    ).toBeNull();
+  });
+
+  it("keeps the records shown when the next ones cannot be listed", async () => {
+    renderApp("/audit", auditor, [
+      ({ url }) =>
+        url.startsWith("/api/audit/records?before=")
+          ? { status: 500, body: { title: "Boom" } }
+          : undefined,
+      auditRecords({
+        first: { items: [refusedRecord, editRecord], nextCursor: 42 },
+      }),
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+
+    expect(
+      await screen.findByText("The next records could not be listed"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("The records could not be listed")).toBeNull();
+    expect(screen.getByText("Boom")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 records shown, older ones follow"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an unknown action, a request and an unknown target by their raw names", async () => {
+    const legacy = {
+      ...editRecord,
+      sequence: 9,
+      eventId: "legacy",
+      action: "inventory.legacy.thing",
+      targets: [
+        { type: "request", id: "req-1" },
+        { type: "widget", id: "w-1" },
+      ],
+    };
+    renderApp("/audit", auditor, [
+      auditRecords({ first: { items: [legacy], nextCursor: null } }),
+    ]);
+
+    const table = await screen.findByRole("table");
+    // The raw name is the label: it is not repeated under it.
+    expect(
+      within(table).getByRole("link", { name: "inventory.legacy.thing" }),
+    ).toHaveAttribute("href", "/audit/9");
+    expect(within(table).getAllByText("inventory.legacy.thing")).toHaveLength(
+      1,
+    );
+    expect(
+      within(table).getByRole("link", { name: "Request" }),
+    ).toHaveAttribute("href", "/requests/req-1");
+    expect(within(table).getByText("w-1")).toBeInTheDocument();
+    expect(within(table).getByText(/widget/)).toBeInTheDocument();
+    expect(screen.getByText("1 record shown")).toBeInTheDocument();
+  });
+
+  it("offers a database and an action from the address that it does not know", async () => {
+    const { requests } = renderApp(
+      "/audit?database=gone-database&action=inventory.legacy.thing&from=yesterday",
+      auditor,
+      [onePage],
+    );
+    await screen.findByRole("table");
+
+    const query = recordQueries(requests)[0];
+    expect(query?.get("database")).toBe("gone-database");
+    expect(query?.get("action")).toBe("inventory.legacy.thing");
+    // A day the screen cannot read is left out.
+    expect(query?.get("from")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Database" })).toHaveValue(
+      "gone-database",
+    );
+    expect(screen.getByRole("combobox", { name: "Action" })).toHaveValue(
+      "inventory.legacy.thing",
+    );
+    expect(screen.getByLabelText("From")).toHaveValue("");
+
+    await userEvent.click(screen.getByRole("combobox", { name: "Action" }));
+    const other = await screen.findByRole("option", {
+      name: "inventory.legacy.thing",
+    });
+    expect(other).toBeInTheDocument();
+  });
+
+  it("removes a filter its field no longer holds", async () => {
+    const { requests } = renderApp(
+      "/audit?from=2026-12-01&actor=bob",
+      auditor,
+      [onePage],
+    );
+    await screen.findByRole("table");
+    expect(recordQueries(requests)[0]?.get("from")).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    const actor = screen.getByLabelText("Actor", { selector: "input" });
+    await userEvent.clear(actor);
+    await userEvent.tab();
+
+    await waitFor(() => {
+      expect([...(recordQueries(requests).at(-1) ?? [])]).toEqual([]);
+    });
+    expect(
+      screen.queryByRole("button", { name: "Clear the filters" }),
+    ).toBeNull();
+  });
+
+  it("finds the actor in the people directory", async () => {
+    const { requests } = renderApp("/audit", auditor, [
+      onePage,
+      ({ url }) =>
+        url.startsWith("/api/identity/people?search=svc")
+          ? {
+              status: 200,
+              body: [{ subject: "svc-backup", name: null, email: null }],
+            }
+          : undefined,
+    ]);
+    await screen.findByRole("table");
+    const actor = screen.getByLabelText("Actor", { selector: "input" });
+
+    await userEvent.type(actor, "car");
+    const carol = await screen.findByRole("option", { name: /Carol Owner/ });
+    expect(carol).toHaveTextContent("carol@example.com · carol");
+    await userEvent.click(carol);
+
+    await waitFor(() => {
+      expect(recordQueries(requests).at(-1)?.get("actor")).toBe("carol");
+    });
+    // A new value starts the field over.
+    const field = screen.getByLabelText("Actor", { selector: "input" });
+    expect(field).toHaveValue("carol");
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "svc");
+    // A subject the directory knows no name or email for shows the subject alone.
+    const service = await screen.findByRole("option", { name: /svc-backup/ });
+    expect(service.textContent).toBe("svc-backupsvc-backup");
+  });
+
+  it("says when the integrity cannot be checked", async () => {
+    renderApp("/audit", auditor, [
+      onePage,
+      ({ url }) =>
+        url === "/api/audit/integrity"
+          ? { status: 500, body: { title: "Chain unavailable" } }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Check the integrity" }),
+    );
+
+    expect(
+      await screen.findByText("The integrity could not be checked"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Chain unavailable")).toBeInTheDocument();
+  });
+
+  it("says when the chain holds no record yet", async () => {
+    renderApp("/audit", auditor, [
+      onePage,
+      ({ url }) =>
+        url === "/api/audit/integrity"
+          ? {
+              status: 200,
+              body: { ...intact, checked: 0, lastSequence: null },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Check the integrity" }),
+    );
+
+    expect(await screen.findByText("The chain is intact")).toBeInTheDocument();
+    expect(
+      screen.getByText("The chain holds no record yet."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0".repeat(64))).toBeInTheDocument();
+  });
+
+  it("says the chain is broken when the host names no record", async () => {
+    renderApp("/audit", auditor, [
+      onePage,
+      ({ url }) =>
+        url === "/api/audit/integrity"
+          ? {
+              status: 200,
+              body: { ...intact, intact: false, checked: 0 },
+            }
+          : undefined,
+    ]);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Check the integrity" }),
+    );
+
+    expect(
+      await screen.findByText(/It breaks at record #\?/),
+    ).toBeInTheDocument();
+  });
 });

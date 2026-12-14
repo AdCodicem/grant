@@ -11,6 +11,9 @@ export interface SessionUser {
 /** The role that lets a user change the inventory. */
 export const inventoryAdministratorRole = "grant-inventory-admin";
 
+/** The role that lets a user read the whole audit trail and check its integrity; it changes nothing. */
+export const auditorRole = "grant-auditor";
+
 /** The signed-in user, or null when nobody is signed in. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   try {

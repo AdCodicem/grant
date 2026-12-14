@@ -205,3 +205,27 @@ grants and revoke one with a reason, and change its approval policy (approvals,
 longest duration, what it approves alone) or remove it to follow its
 environment kind's again. Inventory administrators change the kinds' policies
 under **Policies**. A change applies to the requests submitted afterwards.
+
+## Read the audit trail
+
+Every signed-in user reads the audit trail within their scope: auditors (the
+`grant-auditor` role) and inventory administrators read every record; a
+database's owners read the records about it; everyone reads their own actions.
+
+1. Under **Audit trail**, filter the records by period (the first and last
+   days, both included, in your time zone), actor, database, action, category
+   and outcome; the filters stay in the page's address, to bookmark or share.
+   The records come newest first: **Load more** reads older ones.
+2. Choose an action to read its record: what it concerns, the fields it
+   changed, its details, where the call came from (address, user agent,
+   trace), and its place in the chain (its hash and the previous record's).
+3. Choose **Export as JSON Lines** (each record as recorded, with its hashes)
+   or **Export as CSV** to download every record that matches the filters,
+   oldest first.
+
+Auditors and inventory administrators also choose **Check the integrity**:
+Grant recomputes the chain from its anchor to its newest record and says
+whether it is intact or where it breaks.
+
+A database's **History** tab lists the records about it, and **My activity**,
+next to your name, lists your own actions, with the same filters and exports.

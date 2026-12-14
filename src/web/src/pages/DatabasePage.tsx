@@ -8,6 +8,7 @@ import {
   Modal,
   SimpleGrid,
   Stack,
+  Tabs,
   Text,
   Title,
 } from "@mantine/core";
@@ -15,11 +16,12 @@ import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { DatabaseAccess } from "../access/DatabaseAccess";
 import { RequestAccessForm } from "../access/RequestAccessForm";
 import { ApiError, errorMessage, isStaleVersion } from "../api/client";
+import { AuditRecords } from "../audit/AuditRecords";
 import {
   getDatabase,
   retireDatabase,
@@ -38,7 +40,8 @@ import { useSession } from "../session/useSession";
 
 /**
  * One database: its attributes, owners, profiles and access policy; requesting access to
- * it; and, for its owners and administrators, its open grants and what they can change.
+ * it; for its owners and administrators, its open grants and what they can change; and its
+ * history in the audit trail, as much of it as the user may read.
  */
 export function DatabasePage() {
   const { id = "" } = useParams();
@@ -68,7 +71,7 @@ export function DatabasePage() {
 }
 
 function DatabaseView({ database }: { database: DatabaseDetails }) {
-  const { user, isInventoryAdministrator } = useSession();
+  const { user, isInventoryAdministrator, readsWholeAuditTrail } = useSession();
   const retired = database.retiredAt !== null;
   const canChange = isInventoryAdministrator && !retired;
   const mayManageAccess = isInventoryAdministrator || owns(user, database);
@@ -76,6 +79,8 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
   const requestable =
     !retired &&
     database.owners.users.length + database.owners.groups.length > 0;
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "history" ? "history" : "overview";
 
   return (
     <Stack gap="md" maw={960}>
@@ -125,31 +130,65 @@ function DatabaseView({ database }: { database: DatabaseDetails }) {
         </Alert>
       )}
 
-      <Card withBorder>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-          <Field label="Host">{database.host}</Field>
-          <Field label="Port">{database.port}</Field>
-          <Field label="Catalog">{database.catalog}</Field>
-          <Field label="Hosting">{hostingLabels[database.hosting]}</Field>
-          <Field label="Connection secret">
-            {database.connectionSecret ?? <Text c="orange">None</Text>}
-          </Field>
-          <Field label="Registered">
-            {formatInstant(database.createdAt)} by {database.createdBy}
-          </Field>
-          <Field label="Last changed">
-            {formatInstant(database.modifiedAt)} by {database.modifiedBy}
-          </Field>
-        </SimpleGrid>
-      </Card>
+      <Tabs
+        value={tab}
+        keepMounted={false}
+        onChange={(value) => {
+          // The filters of one tab mean nothing on the other: switching starts it over.
+          setParams(value === "history" ? { tab: "history" } : {}, {
+            replace: true,
+          });
+        }}
+      >
+        <Tabs.List>
+          <Tabs.Tab value="overview">Overview</Tabs.Tab>
+          <Tabs.Tab value="history">History</Tabs.Tab>
+        </Tabs.List>
 
-      <OwnersEditor database={database} editable={canChange} />
+        <Tabs.Panel value="overview" pt="md">
+          <Stack gap="md">
+            <Card withBorder>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <Field label="Host">{database.host}</Field>
+                <Field label="Port">{database.port}</Field>
+                <Field label="Catalog">{database.catalog}</Field>
+                <Field label="Hosting">{hostingLabels[database.hosting]}</Field>
+                <Field label="Connection secret">
+                  {database.connectionSecret ?? <Text c="orange">None</Text>}
+                </Field>
+                <Field label="Registered">
+                  {formatInstant(database.createdAt)} by {database.createdBy}
+                </Field>
+                <Field label="Last changed">
+                  {formatInstant(database.modifiedAt)} by {database.modifiedBy}
+                </Field>
+              </SimpleGrid>
+            </Card>
 
-      <ProfilesEditor database={database} editable={canChange} />
+            <OwnersEditor database={database} editable={canChange} />
 
-      <DatabaseAccess database={database} mayManage={mayManageAccess} />
+            <ProfilesEditor database={database} editable={canChange} />
 
-      {canChange && <ConnectionCheck databaseId={database.id} />}
+            <DatabaseAccess database={database} mayManage={mayManageAccess} />
+
+            {canChange && <ConnectionCheck databaseId={database.id} />}
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="history" pt="md">
+          <Stack gap="md">
+            <Text c="dimmed">
+              {mayManageAccess || readsWholeAuditTrail
+                ? "What was done to this database and its access, newest first."
+                : "Your own actions about this database, newest first."}
+            </Text>
+            <AuditRecords
+              fixed={{ database: database.id }}
+              label={`History of ${database.name}, newest first`}
+            />
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
     </Stack>
   );
 }

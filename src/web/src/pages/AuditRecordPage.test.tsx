@@ -107,4 +107,66 @@ describe("AuditRecordPage", () => {
     ]);
     expect(changedFields(null)).toEqual([]);
   });
+
+  it("shows the fields a record leaves empty, and changes of any value", async () => {
+    renderApp("/audit/44", auditor, [
+      record({
+        status: 200,
+        body: {
+          ...editRecord,
+          sequence: 44,
+          clientAddress: null,
+          userAgent: null,
+          traceId: null,
+          details: {
+            approvals: { previous: 1, current: 2 },
+            autoApproval: { previous: null, current: { upTo: "read" } },
+          },
+        },
+      }),
+    ]);
+
+    expect(
+      await screen.findByRole("heading", { name: "Record #44" }),
+    ).toBeInTheDocument();
+    const source = screen
+      .getByRole("heading", { name: "Source" })
+      .closest("div") as HTMLElement;
+    expect(within(source).getAllByText("None")).toHaveLength(3);
+
+    const changes = screen
+      .getByRole("heading", { name: "Changes" })
+      .closest("div") as HTMLElement;
+    const rows = within(changes).getAllByRole("row").slice(1);
+    const [approvals, autoApproval] = rows;
+    if (approvals === undefined || autoApproval === undefined) {
+      throw new Error("Two changes expected.");
+    }
+    expect(within(approvals).getByText("1")).toBeInTheDocument();
+    expect(within(approvals).getByText("2")).toBeInTheDocument();
+    expect(within(autoApproval).getByText("None")).toBeInTheDocument();
+    expect(
+      within(autoApproval).getByText('{"upTo":"read"}'),
+    ).toBeInTheDocument();
+  });
+
+  it("says when a record has no details", async () => {
+    renderApp("/audit/45", auditor, [
+      record({ status: 200, body: { ...refusedRecord, details: null } }),
+    ]);
+
+    expect(await screen.findByText("None.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Details as JSON")).toBeNull();
+  });
+
+  it("says when the record cannot be read", async () => {
+    renderApp("/audit/46", auditor, [
+      record({ status: 500, body: { title: "Audit store unavailable" } }),
+    ]);
+
+    expect(
+      await screen.findByText("The record could not be read"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Audit store unavailable")).toBeInTheDocument();
+  });
 });

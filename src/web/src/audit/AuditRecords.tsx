@@ -78,7 +78,8 @@ export function AuditRecords({
       <ExportLinks filters={filters} />
 
       {records.isPending && <Loader aria-label="Loading the records" />}
-      {records.isError && (
+      {/* A failed next page keeps the records shown: its own alert says so below. */}
+      {records.isError && !records.isFetchNextPageError && (
         <Alert color="red" title="The records could not be listed">
           {errorMessage(records.error)}
         </Alert>

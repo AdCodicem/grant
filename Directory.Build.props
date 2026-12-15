@@ -48,7 +48,8 @@
   <PropertyGroup Label="Version">
     <!--
       The version lives in git tags only. Local builds are 0.0.0-dev; the release
-      and preview workflows pass -p:Version=<version>.
+      and preview workflows pass -p:Version=<version>, or set the VERSION
+      environment variable for dotnet ef, which passes no MSBuild property.
     -->
     <VersionPrefix>0.0.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>

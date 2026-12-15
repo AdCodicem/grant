@@ -145,6 +145,9 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           image="ghcr.io/${REPOSITORY,,}"
+          # Docker's file: actions/attest reads the credentials there to push
+          # the attestation (push-to-registry), and skopeo reads it too.
+          export REGISTRY_AUTH_FILE="$HOME/.docker/config.json"
           skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
           skopeo copy --all --preserve-digests oci-archive:image.tar "docker://$image:sha-$REF"
           raw=$(skopeo inspect --raw "docker://$image:sha-$REF")

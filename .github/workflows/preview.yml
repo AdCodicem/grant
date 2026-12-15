@@ -96,24 +96,28 @@ jobs:
       #   ./grant-access-migrations-linux-x64 --connection "$CONNECTION"
       #   ./grant-identity-migrations-linux-x64 --connection "$CONNECTION"
       #   ./grant-audit-migrations-linux-x64 --connection "$CONNECTION"
+      # dotnet ef passes no MSBuild property (its -p is --project): the builds it
+      # runs take the version from the VERSION variable of this job, since
+      # MSBuild reads environment variables as properties, whatever their case.
       - name: Build the migrations bundles
         run: |
           dotnet tool restore
+          dotnet restore
           mkdir -p dist/migrations
           dotnet ef migrations bundle --configuration Release --self-contained \
-            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --target-runtime linux-x64 \
             --output dist/migrations/grant-inventory-migrations-linux-x64 \
             --project src/Modules/Inventory/Grant.Inventory --startup-project src/Modules/Inventory/Grant.Inventory
           dotnet ef migrations bundle --configuration Release --self-contained \
-            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --target-runtime linux-x64 \
             --output dist/migrations/grant-access-migrations-linux-x64 \
             --project src/Modules/Access/Grant.Access --startup-project src/Modules/Access/Grant.Access
           dotnet ef migrations bundle --configuration Release --self-contained \
-            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --target-runtime linux-x64 \
             --output dist/migrations/grant-identity-migrations-linux-x64 \
             --project src/Modules/Identity/Grant.Identity --startup-project src/Modules/Identity/Grant.Identity
           dotnet ef migrations bundle --configuration Release --self-contained \
-            --target-runtime linux-x64 -p:Version="$VERSION" \
+            --target-runtime linux-x64 \
             --output dist/migrations/grant-audit-migrations-linux-x64 \
             --project src/Modules/Audit/Grant.Audit --startup-project src/Modules/Audit/Grant.Audit
 

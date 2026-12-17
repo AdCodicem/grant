@@ -33,7 +33,7 @@ targetSqlServer.AddDatabase("hr");
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", secret: true);
 var oidcClientSecret = builder.AddParameter("oidc-client-secret", secret: true);
 var devUserPassword = builder.AddParameter("dev-user-password", secret: true);
-var keycloak = builder.AddContainer("keycloak", "quay.io/keycloak/keycloak", "26.8.2")
+var keycloak = builder.AddContainer("keycloak", "quay.io/keycloak/keycloak", "26.8.3")
     .WithArgs("start-dev", "--import-realm")
     .WithBindMount("./Realms", "/opt/keycloak/data/import", isReadOnly: true)
     .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")

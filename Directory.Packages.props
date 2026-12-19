@@ -35,7 +35,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Data">
-    <PackageVersion Include="Aspire.Npgsql" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Npgsql" Version="17.0.2" />
     <!-- The Data Protection keys that encrypt sessions, kept in the identity schema (M02). -->
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
     <!-- The SQL Server driver: the connection check (M01), then accounts on SQL Server (M04). -->
@@ -67,11 +67,11 @@
 
   <ItemGroup Label="Aspire AppHost">
     <!-- Local orchestration only: every Aspire.* package shares one version. -->
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

@@ -81,7 +81,7 @@
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
-    <PackageVersion Include="AdCodicem.ValueObjects.Bogus" Version="0.3.0" />
+    <PackageVersion Include="AdCodicem.ValueObjects.Bogus" Version="1.0.0" />
     <PackageVersion Include="AdCodicem.ValueObjects.Testing" Version="0.3.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
